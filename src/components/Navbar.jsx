@@ -408,12 +408,12 @@ const Navbar = () => {
         {/* ─── Top bar ─────────────────────────────────── */}
         <div
           className={`relative flex items-center justify-between gap-2 transition-[padding] duration-300 ${
-            isScrolled ? "py-2 sm:py-2.5" : "py-3 sm:py-4 md:py-4"
+            isScrolled ? "py-2.5 sm:py-3" : "py-3.5 sm:py-4 md:py-4"
           }`}
         >
           {/* Left: menu (mobile/tablet ONLY) + search */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-            {/* ✅ Hamburger is hidden on desktop (lg+) */}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
+            {/* Hamburger — hidden on desktop (lg+) */}
             <button
               ref={menuButtonRef}
               onClick={toggleSidebar}
@@ -459,7 +459,7 @@ const Navbar = () => {
             </button>
           </div>
 
-          {/* Center: logo */}
+          {/* Center: logo — bigger & bolder on mobile */}
           <Link
             to="/"
             aria-label="Feathered News — Home"
@@ -467,20 +467,24 @@ const Navbar = () => {
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black
                        transition-opacity hover:opacity-80"
           >
-            <div className="flex items-center justify-center gap-1 sm:gap-1.5 md:gap-2">
+            <div className="flex items-center justify-center gap-1.5 sm:gap-2">
               <FiFeather
                 className="shrink-0 text-black"
-                style={{ width: "clamp(18px, 2.4vw, 28px)", height: "clamp(18px, 2.4vw, 28px)" }}
+                style={{
+                  width: "clamp(24px, 6.5vw, 34px)",
+                  height: "clamp(24px, 6.5vw, 34px)",
+                }}
               />
               <h1
                 className="whitespace-nowrap font-black leading-none tracking-tight"
-                style={{ fontSize: "clamp(1.05rem, 2.2vw, 1.75rem)" }}
+                style={{ fontSize: "clamp(1.35rem, 5.5vw, 2rem)" }}
               >
                 <span className="font-light text-gray-800">𝙵𝙴𝙰𝚃𝙷𝙴𝚁𝙴𝙳</span>
                 <span className="font-extrabold text-black">NEWS</span>
               </h1>
             </div>
-            <p className="mt-0.5 hidden text-[9px] font-light uppercase tracking-[0.35em] text-gray-400 sm:block md:mt-1 md:text-[10px] md:tracking-[0.5em]">
+            <p className="mt-1 text-[9px] font-light uppercase tracking-[0.3em] text-gray-400
+                          sm:mt-1.5 sm:text-[10px] sm:tracking-[0.4em] md:tracking-[0.5em]">
               Stories That Soar
             </p>
           </Link>
@@ -536,15 +540,16 @@ const Navbar = () => {
                 </div>
               </Link>
             ) : (
+              /* Simple black user icon — no background pill */
               <Link
                 to="/login"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-black px-3.5 text-xs
-                           font-semibold text-white transition-colors hover:bg-gray-800
-                           focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
-                           sm:gap-2 sm:px-4"
+                aria-label="Log in"
+                title="Log in"
+                className="grid h-10 w-10 place-items-center rounded-full text-gray-800
+                           transition-colors hover:bg-gray-100 hover:text-black
+                           focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
               >
-                <User size={16} />
-                <span className="hidden sm:inline">Sign in</span>
+                <User size={22} strokeWidth={1.75} className="sm:size-6" />
               </Link>
             )}
           </div>
