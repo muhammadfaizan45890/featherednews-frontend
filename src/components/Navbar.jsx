@@ -1,10 +1,14 @@
-import React, {
-  useState, useEffect, useRef, useCallback, useMemo,
-} from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
-  FiSearch, FiMenu, FiChevronDown, FiX, FiUser, FiFeather,
-  FiLogIn, FiChevronRight, FiCommand, FiArrowUpRight,
+  FiSearch,
+  FiMenu,
+  FiChevronDown,
+  FiX,
+  FiUser,
+  FiFeather,
+  FiLogIn,
+  FiChevronRight,
 } from "react-icons/fi";
 import { FaFacebookF, FaInstagram, FaYoutube } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
@@ -15,14 +19,14 @@ import { toast } from "sonner";
 import API from "@/utils/api";
 import { User } from "lucide-react";
 
-/* ─── Editorial "beat" palette ─────────────────────────── */
+// ─── Editorial "beat" palette ─────────────────────────────
 const BEAT_PALETTE = [
-  { fg: "#B91C1C", bg: "#FEF2F2", ring: "#FECACA" },
-  { fg: "#1D4ED8", bg: "#EFF6FF", ring: "#BFDBFE" },
-  { fg: "#B45309", bg: "#FFFBEB", ring: "#FDE68A" },
-  { fg: "#047857", bg: "#ECFDF5", ring: "#A7F3D0" },
-  { fg: "#6D28D9", bg: "#F5F3FF", ring: "#DDD6FE" },
-  { fg: "#0E7490", bg: "#ECFEFF", ring: "#A5F3FC" },
+  { fg: "#B91C1C", bg: "#FEF2F2" },
+  { fg: "#1D4ED8", bg: "#EFF6FF" },
+  { fg: "#B45309", bg: "#FFFBEB" },
+  { fg: "#047857", bg: "#ECFDF5" },
+  { fg: "#6D28D9", bg: "#F5F3FF" },
+  { fg: "#0E7490", bg: "#ECFEFF" },
 ];
 const beatColor = (label = "") => {
   let hash = 0;
@@ -33,7 +37,7 @@ const beatColor = (label = "") => {
   return BEAT_PALETTE[Math.abs(hash) % BEAT_PALETTE.length];
 };
 
-/* ─── Helpers ──────────────────────────────────────────── */
+// ─── Helpers ──────────────────────────────────────────────
 const getAvatarUrl = (avatarPath) => {
   if (!avatarPath) return null;
   if (/^https?:\/\//.test(avatarPath)) return avatarPath;
@@ -61,19 +65,19 @@ const getApiInstance = () => {
   );
   return instance;
 };
+
 const api = getApiInstance();
 
 const PillSkeleton = ({ w = "w-16" }) => (
-  <div className={`h-6 ${w} shrink-0 animate-pulse rounded-full bg-gray-100`} />
+  <div className={`h-6 ${w} shrink-0 rounded-full bg-gray-100 animate-pulse`} />
 );
 
-/* ─── Component ────────────────────────────────────────── */
 const Navbar = () => {
   const { user, setUser } = getData();
   const navigate = useNavigate();
   const location = useLocation();
 
-  /* ─── State ──────────────────────────────────────────── */
+  // ─── State ──────────────────────────────────────────────
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -81,30 +85,25 @@ const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [categories, setCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
-  const [desktopCatOpen, setDesktopCatOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
 
-  /* ─── Refs ───────────────────────────────────────────── */
+  // ─── Refs ──────────────────────────────────────────────
   const sidebarRef = useRef(null);
   const menuButtonRef = useRef(null);
   const closeButtonRef = useRef(null);
   const searchInputRef = useRef(null);
-  const searchPanelRef = useRef(null);
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
   const categoryFetched = useRef(false);
-  const catMenuRef = useRef(null);
 
   const accessToken = localStorage.getItem("accessToken");
   const userRole = user?.role || "user";
-  const profileRoute = userRole === "admin" ? "/admin/profile" : "/profile";
 
-  /* ─── Fetch categories (once) ────────────────────────── */
+  // ─── Fetch categories (once) ──────────────────────────
   useEffect(() => {
     if (categoryFetched.current) return;
     categoryFetched.current = true;
 
-    (async () => {
+    const fetchCategories = async () => {
       try {
         setCategoriesLoading(true);
         const res = await api.get("/api/posts", { params: { limit: 100, page: 1 } });
@@ -117,207 +116,161 @@ const Navbar = () => {
       } finally {
         setCategoriesLoading(false);
       }
-    })();
+    };
+    fetchCategories();
   }, []);
 
-  /* ─── Nav items ──────────────────────────────────────── */
-  const navItems = useMemo(() => [
-    { label: "Home", link: "/" },
-    { label: "News", link: "/news" },
-    { label: "Listen", link: "/audio" },
-    { label: "Advertise", link: "/advertise" },
-    { label: "About", link: "/about" },
-    { label: "Contact", link: "/contact" },
-    { label: "Privacy", link: "/privacy" },
-  ], []);
+  // ─── Memoized nav items ──────────────────────────────
+  // Primary + secondary merged into a single centered list.
+  // The "Categories" item has been removed from desktop nav.
+  const navItems = useMemo(() => {
+    return [
+      { label: "Home", link: "/" },
+      { label: "News", link: "/news" },
+      { label: "Listen", link: "/audio" },
+      { label: "Advertise", link: "/advertise" },
+      { label: "About", link: "/about" },
+      { label: "Contact", link: "/contact" },
+      { label: "Privacy", link: "/privacy" },
+    ];
+  }, []);
 
-  const mobileNavItems = useMemo(() => [
-    { label: "Home", link: "/" },
-    { label: "News", link: "/news" },
-    { label: "Listen", link: "/audio" },
-    {
-      label: "Categories",
-      sub: categories.map((cat) => ({
-        label: cat,
-        link: `/news?category=${encodeURIComponent(cat)}`,
-      })),
-    },
-    { label: "Advertise", link: "/advertise" },
-    { label: "Privacy", link: "/privacy" },
-    { label: "Contact", link: "/contact" },
-    { label: "About", link: "/about" },
-  ].filter((item) => item.sub?.length > 0 || item.link), [categories]);
+  // Keep a separate list for the mobile sidebar where the
+  // Categories sub-dropdown is still useful.
+  const mobileNavItems = useMemo(() => {
+    return [
+      { label: "Home", link: "/" },
+      { label: "News", link: "/news" },
+      { label: "Listen", link: "/audio" },
+      {
+        label: "Categories",
+        sub: categories.map((cat) => ({
+          label: cat,
+          link: `/news?category=${encodeURIComponent(cat)}`,
+        })),
+      },
+      { label: "Advertise", link: "/advertise" },
+      { label: "Privacy", link: "/privacy" },
+      { label: "Contact", link: "/contact" },
+      { label: "About", link: "/about" },
+    ].filter((item) => item.sub?.length > 0 || item.link);
+  }, [categories]);
 
-  /* ─── Close on route change ──────────────────────────── */
+  // ─── Close sidebar on route change ──────────────
   useEffect(() => {
     setSidebarOpen(false);
     setMobileOpenDropdown(null);
-    setSearchOpen(false);
-    setDesktopCatOpen(false);
-    setActiveIndex(-1);
   }, [location.pathname, location.search]);
 
-  /* ─── Outside click for sidebar ──────────────────────── */
+  // ─── Outside click for sidebar ───────────────────────
   useEffect(() => {
-    const onDown = (e) => {
+    const handleClickOutside = (e) => {
       if (
         sidebarOpen &&
         sidebarRef.current &&
         !sidebarRef.current.contains(e.target) &&
         !menuButtonRef.current?.contains(e.target)
-      ) setSidebarOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [sidebarOpen]);
-
-  /* ─── Outside click for desktop category menu ────────── */
-  useEffect(() => {
-    if (!desktopCatOpen) return;
-    const onDown = (e) => {
-      if (catMenuRef.current && !catMenuRef.current.contains(e.target)) {
-        setDesktopCatOpen(false);
+      ) {
+        setSidebarOpen(false);
       }
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [desktopCatOpen]);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [sidebarOpen]);
 
-  /* ─── ESC closes everything ──────────────────────────── */
+  // ─── ESC to close everything ────────────────────────
   useEffect(() => {
-    const onEsc = (e) => {
+    const handleEscape = (e) => {
       if (e.key === "Escape") {
         setSidebarOpen(false);
         setMobileOpenDropdown(null);
         setSearchOpen(false);
-        setDesktopCatOpen(false);
       }
     };
-    document.addEventListener("keydown", onEsc);
-    return () => document.removeEventListener("keydown", onEsc);
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
   }, []);
 
-  /* ─── "/" & "⌘K" open search ─────────────────────────── */
+  // ─── "/" keyboard shortcut opens search ──────────────
   useEffect(() => {
-    const onKey = (e) => {
+    const handleShortcut = (e) => {
       const tag = document.activeElement?.tagName;
-      const typing =
-        tag === "INPUT" || tag === "TEXTAREA" || document.activeElement?.isContentEditable;
-
-      const cmdK = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k";
-      const slash = e.key === "/" && !typing;
-
-      if (cmdK || slash) {
+      const isTyping = tag === "INPUT" || tag === "TEXTAREA" || document.activeElement?.isContentEditable;
+      if (e.key === "/" && !isTyping) {
         e.preventDefault();
         setSearchOpen(true);
       }
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", handleShortcut);
+    return () => document.removeEventListener("keydown", handleShortcut);
   }, []);
 
-  /* ─── Focus trap for sidebar ─────────────────────────── */
+  // ─── Focus trap for sidebar ──────────────────────────
   useEffect(() => {
     if (!sidebarOpen) return;
     closeButtonRef.current?.focus();
 
-    const trap = (e) => {
+    const handleTab = (e) => {
       if (e.key !== "Tab" || !sidebarRef.current) return;
       const focusable = sidebarRef.current.querySelectorAll(
         'a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])'
       );
-      if (!focusable.length) return;
+      if (focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+
       if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault(); last.focus();
+        e.preventDefault();
+        last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault(); first.focus();
+        e.preventDefault();
+        first.focus();
       }
     };
-    document.addEventListener("keydown", trap);
-    return () => document.removeEventListener("keydown", trap);
+    document.addEventListener("keydown", handleTab);
+    return () => document.removeEventListener("keydown", handleTab);
   }, [sidebarOpen]);
 
-  /* ─── Focus trap for search palette ──────────────────── */
+  // ─── Auto‑focus search input ────────────────────────
   useEffect(() => {
-    if (!searchOpen) return;
-    const t = setTimeout(() => searchInputRef.current?.focus(), 60);
-
-    const trap = (e) => {
-      if (e.key !== "Tab" || !searchPanelRef.current) return;
-      const focusable = searchPanelRef.current.querySelectorAll(
-        'a[href], button:not([disabled]), input'
-      );
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault(); last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault(); first.focus();
-      }
-    };
-    document.addEventListener("keydown", trap);
-    return () => { clearTimeout(t); document.removeEventListener("keydown", trap); };
+    if (searchOpen && searchInputRef.current) {
+      searchInputRef.current.focus();
+    }
   }, [searchOpen]);
 
-  /* ─── Scroll state ───────────────────────────────────── */
+  // ─── Scroll shadow + compact mode ───────────────────
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    const handleScroll = () => setIsScrolled(window.scrollY > 10);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  /* ─── Body scroll lock when drawer or palette open ───── */
+  // ─── Lock body scroll when sidebar open ──────────────
   useEffect(() => {
-    const lock = sidebarOpen || searchOpen;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = lock ? "hidden" : prev;
-    return () => { document.body.style.overflow = prev; };
-  }, [sidebarOpen, searchOpen]);
-
-  /* ─── Keyboard nav inside search palette ─────────────── */
-  const searchSuggestions = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const base = categories.map((cat) => ({
-      type: "category",
-      label: cat,
-      link: `/news?category=${encodeURIComponent(cat)}`,
-    }));
-    if (!q) return base.slice(0, 6);
-    return base.filter((c) => c.label.toLowerCase().includes(q)).slice(0, 6);
-  }, [categories, searchQuery]);
-
-  useEffect(() => {
-    if (!searchOpen) return;
-    const onKey = (e) => {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setActiveIndex((i) => Math.min(i + 1, searchSuggestions.length - 1));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setActiveIndex((i) => Math.max(i - 1, 0));
-      } else if (e.key === "Enter") {
-        if (activeIndex >= 0 && searchSuggestions[activeIndex]) {
-          e.preventDefault();
-          navigate(searchSuggestions[activeIndex].link);
-          setSearchOpen(false);
-        }
-      }
+    if (sidebarOpen) {
+      document.body.style.overflow = "hidden";
+      document.body.style.position = "fixed";
+      document.body.style.width = "100%";
+    } else {
+      document.body.style.overflow = "";
+      document.body.style.position = "";
+      document.body.style.width = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+      document.body.style.position = "";
+      document.body.style.width = "";
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [searchOpen, searchSuggestions, activeIndex, navigate]);
+  }, [sidebarOpen]);
 
-  /* ─── Handlers ───────────────────────────────────────── */
+  // ─── Handlers ──────────────────────────────────────────
   const toggleSidebar = useCallback(() => {
-    setSidebarOpen((p) => !p);
+    setSidebarOpen((prev) => !prev);
     setMobileOpenDropdown(null);
   }, []);
 
   const toggleMobileDropdown = useCallback((label) => {
-    setMobileOpenDropdown((p) => (p === label ? null : label));
+    setMobileOpenDropdown((prev) => (prev === label ? null : label));
   }, []);
 
   const closeSidebar = useCallback(() => {
@@ -325,46 +278,51 @@ const Navbar = () => {
     setMobileOpenDropdown(null);
   }, []);
 
-  const handleSearchSubmit = useCallback((e) => {
-    e.preventDefault();
-    const q = searchQuery.trim();
-    if (q) {
-      navigate(`/news?search=${encodeURIComponent(q)}`);
-      setSearchOpen(false);
-      setSearchQuery("");
-      setActiveIndex(-1);
-    }
-  }, [searchQuery, navigate]);
+  const handleSearchSubmit = useCallback(
+    (e) => {
+      e.preventDefault();
+      const query = searchQuery.trim();
+      if (query) {
+        navigate(`/news?search=${encodeURIComponent(query)}`);
+        setSearchOpen(false);
+        setSearchQuery("");
+      }
+    },
+    [searchQuery, navigate]
+  );
 
-  /* ─── Swipe-to-close (mobile drawer) ─────────────────── */
-  const onTouchStart = (e) => {
+  // ─── Touch swipe to close sidebar ────────────────────
+  const handleTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX;
     touchEndX.current = e.touches[0].clientX;
   };
-  const onTouchMove = (e) => {
+  const handleTouchMove = (e) => {
     touchEndX.current = e.touches[0].clientX;
   };
-  const onTouchEnd = () => {
-    if (touchStartX.current - touchEndX.current > 75) closeSidebar();
-    touchStartX.current = 0; touchEndX.current = 0;
+  const handleTouchEnd = () => {
+    if (touchStartX.current - touchEndX.current > 75) {
+      closeSidebar();
+    }
+    touchStartX.current = 0;
+    touchEndX.current = 0;
   };
 
-  /* ─── Auth helpers ───────────────────────────────────── */
+  // ─── Auth helpers ──────────────────────────────────
   const getUserInitials = () => {
     if (user?.fullname) {
-      return user.fullname.split(" ")
-        .map((n) => n[0]).join("").toUpperCase().slice(0, 2);
+      const parts = user.fullname.split(" ");
+      return parts.map((n) => n[0]).join("").toUpperCase().slice(0, 2);
     }
     if (user?.email) return user.email[0].toUpperCase();
     return "U";
   };
 
+  const getRoleBadge = () => (userRole === "admin" ? "A" : null);
+  const profileRoute = userRole === "admin" ? "/admin/profile" : "/profile";
+
   const logoutHandler = useCallback(async () => {
     try {
-      const res = await api.post(
-        "/user/logout", {},
-        { headers: { Authorization: `Bearer ${accessToken}` } }
-      );
+      const res = await api.post("/user/logout", {}, { headers: { Authorization: `Bearer ${accessToken}` } });
       if (res.data.success) {
         setUser(null);
         toast.success(res.data.message);
@@ -377,604 +335,476 @@ const Navbar = () => {
     }
   }, [accessToken, setUser, navigate, closeSidebar]);
 
-  const isLinkActive = (link) =>
-    link === "/" ? location.pathname === "/" : location.pathname.startsWith(link);
+  const isLinkActive = (link) => location.pathname === link;
 
-  /* ─── Render ─────────────────────────────────────────── */
+  // ─── Presentation data ───────────────────────────────
+  const socialLinks = [
+    { label: "Facebook", href: "#", Icon: FaFacebookF },
+    { label: "Twitter", href: "https://x.com/feathered_pen", Icon: FaXTwitter },
+    { label: "Instagram", href: "#", Icon: FaInstagram },
+    { label: "YouTube", href: "https://youtube.com/@featheredpen1?si=AXxxHTs8adUmQQlo", Icon: FaYoutube },
+  ];
+
+  const focusRing = "focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500";
+  const iconButton = `flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full text-gray-700 transition-all duration-200 hover:bg-gray-100 hover:text-black active:scale-95 ${focusRing}`;
+  const socialButton = `flex items-center justify-center w-9 h-9 rounded-full border border-gray-200 bg-white text-gray-600 transition-all duration-200 hover:-translate-y-0.5 hover:border-black hover:bg-black hover:text-white hover:shadow-md ${focusRing}`;
+
+  // ─── Render ──────────────────────────────────────────
   return (
     <header
-      className={`sticky top-0 z-50 w-full border-b transition-all duration-300 ${
-        isScrolled
-          ? "border-gray-200/80 bg-white/85 shadow-[0_2px_20px_-8px_rgba(0,0,0,0.12)] backdrop-blur-xl supports-[backdrop-filter]:bg-white/70"
-          : "border-transparent bg-white"
+      className={`w-full bg-white sticky top-0 z-50 border-b border-gray-200/80 transition-shadow duration-300 ease-in-out ${
+        isScrolled ? "shadow-lg shadow-gray-900/5" : ""
       }`}
     >
-      {/* Reduced motion + tiny keyframes */}
       <style>{`
-        @keyframes navFadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes drawerIn  { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes fadeInRight {
+          from { opacity: 0; transform: translateX(8px); }
+          to { opacity: 1; transform: translateX(0); }
+        }
         @media (prefers-reduced-motion: reduce) {
           *, *::before, *::after {
-            animation-duration: .001ms !important;
-            transition-duration: .001ms !important;
+            animation-duration: 0.001ms !important;
+            transition-duration: 0.001ms !important;
           }
         }
       `}</style>
 
-      <div className="mx-auto w-full max-w-[1400px] px-3 sm:px-5 lg:px-8">
-        {/* ─── Top bar ─────────────────────────────────── */}
+      {/* Accent line */}
+      <div aria-hidden="true" className="h-[3px] bg-gradient-to-r from-black via-red-600 to-black" />
+
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        {/* ─── Top Header ──────────────────────────────────── */}
         <div
-          className={`relative flex items-center justify-between gap-2 transition-[padding] duration-300 ${
-            isScrolled ? "py-2 sm:py-2.5" : "py-3 sm:py-4 md:py-4"
+          className={`grid grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-3 transition-[padding] duration-300 ease-in-out ${
+            isScrolled ? "py-2" : "py-3 md:py-4"
           }`}
         >
-          {/* Left: menu + search */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          {/* Left: Hamburger + Search */}
+          <div className="flex items-center justify-self-start sm:gap-1 lg:gap-2">
             <button
               ref={menuButtonRef}
               onClick={toggleSidebar}
+              className={iconButton}
               aria-label={sidebarOpen ? "Close menu" : "Open menu"}
               aria-expanded={sidebarOpen}
               aria-controls="sidebar-drawer"
-              className="grid h-10 w-10 place-items-center rounded-full text-gray-700
-                         transition-colors hover:bg-gray-100 hover:text-black
-                         focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
             >
-              <span className="grid place-items-center">
-                {sidebarOpen ? <FiX size={22} /> : <FiMenu size={22} />}
-              </span>
+              {sidebarOpen ? <FiX size={22} /> : <FiMenu size={22} />}
             </button>
 
             <button
               onClick={() => setSearchOpen((v) => !v)}
-              aria-label="Search"
+              className={`${iconButton} lg:w-auto lg:gap-2 lg:border lg:border-gray-200 lg:bg-gray-50 lg:pl-3.5 lg:pr-2`}
+              aria-label="Toggle search"
               aria-expanded={searchOpen}
-              title="Search ( / )"
-              className="hidden h-10 w-10 place-items-center rounded-full text-gray-700
-                         transition-colors hover:bg-gray-100 hover:text-black
-                         focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
-                         sm:grid"
+              title="Search (press /)"
             >
-              <FiSearch size={19} />
-            </button>
-
-            {/* Desktop search pill */}
-            <button
-              onClick={() => setSearchOpen(true)}
-              className="hidden items-center gap-2 rounded-full border border-gray-200 bg-gray-50/60
-                         px-3.5 py-2 text-xs text-gray-500 transition-colors
-                         hover:border-gray-300 hover:bg-white lg:flex"
-            >
-              <FiSearch size={15} />
-              <span>Search…</span>
-              <kbd className="ml-4 inline-flex items-center gap-0.5 rounded-md border border-gray-200
-                              bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-gray-500">
-                <FiCommand size={10} /> K
+              <FiSearch size={18} />
+              <span className="hidden lg:inline text-sm text-gray-500">Search</span>
+              <kbd className="hidden lg:inline rounded-md border border-gray-200 bg-white px-1.5 text-[11px] text-gray-400">
+                /
               </kbd>
             </button>
           </div>
 
-          {/* Center: logo */}
+          {/* ─── Logo ────────────────────────────────── */}
           <Link
             to="/"
-            aria-label="Feathered News — Home"
-            className="absolute left-1/2 -translate-x-1/2 rounded text-center
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black
-                       transition-opacity hover:opacity-80"
+            aria-label="FeatheredNews home"
+            className="group min-w-0 rounded text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black"
           >
-            <div className="flex items-center justify-center gap-1 sm:gap-1.5 md:gap-2">
+            <div aria-hidden="true" className="flex items-center justify-center gap-1 sm:gap-2 md:gap-3">
               <FiFeather
-                className="shrink-0 text-black"
-                style={{ width: "clamp(18px, 2.4vw, 28px)", height: "clamp(18px, 2.4vw, 28px)" }}
+                className="text-black shrink-0 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110"
+                style={{ width: "clamp(18px, 3vw, 32px)", height: "clamp(18px, 3vw, 32px)" }}
               />
               <h1
-                className="whitespace-nowrap font-black leading-none tracking-tight"
-                style={{ fontSize: "clamp(1.05rem, 2.2vw, 1.75rem)" }}
+                className="font-black tracking-tight leading-none whitespace-nowrap"
+                style={{ fontSize: "clamp(0.95rem, 4.4vw, 2rem)" }}
               >
                 <span className="font-light text-gray-800">𝙵𝙴𝙰𝚃𝙷𝙴𝚁𝙴𝙳</span>
                 <span className="font-extrabold text-black">NEWS</span>
               </h1>
             </div>
-            <p className="mt-0.5 hidden text-[9px] font-light uppercase tracking-[0.35em] text-gray-400 sm:block md:mt-1 md:text-[10px] md:tracking-[0.5em]">
+            <p
+              aria-hidden="true"
+              className="mt-1 whitespace-nowrap text-[9px] sm:text-[11px] md:text-xs font-medium uppercase tracking-[2px] sm:tracking-[6px] md:tracking-[8px] text-gray-500"
+            >
               Stories That Soar
             </p>
           </Link>
 
-          {/* Right: socials + auth */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Socials (desktop) */}
-            <div className="hidden items-center gap-1.5 xl:flex">
-              {[
-                { href: "#", label: "Facebook", icon: FaFacebookF },
-                { href: "https://x.com/feathered_pen", label: "Twitter", icon: FaXTwitter },
-                { href: "#", label: "Instagram", icon: FaInstagram },
-                { href: "https://youtube.com/@featheredpen1?si=AXxxHTs8adUmQQlo", label: "YouTube", icon: FaYoutube },
-              ].map(({ href, label, icon: Icon }) => (
-                <a
-                  key={label}
-                  href={href}
-                  aria-label={label}
-                  target={href.startsWith("http") ? "_blank" : undefined}
-                  rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
-                  className="grid h-9 w-9 place-items-center rounded-full border border-gray-200
-                             text-gray-600 transition-all hover:border-black hover:bg-black hover:text-white
-                             focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-                >
-                  <Icon size={15} />
+          {/* Right: Social + Auth */}
+          <div className="flex items-center justify-self-end gap-3">
+            <div className="hidden xl:flex items-center gap-2">
+              {socialLinks.map(({ label, href, Icon }) => (
+                <a key={label} href={href} aria-label={label} className={socialButton}>
+                  <Icon size={14} />
                 </a>
               ))}
             </div>
+            <span aria-hidden="true" className="hidden xl:block h-6 w-px bg-gray-200" />
 
             {/* Auth */}
             {user ? (
-              <div className="relative">
+              <div className="flex items-center gap-2">
+                {userRole === "admin" && (
+                  <Link
+                    to="/admin/dashboard"
+                    className={`hidden lg:inline-flex rounded-full border border-gray-900 px-4 py-2 text-xs font-bold uppercase tracking-wide text-gray-900 transition-colors hover:bg-black hover:text-white ${focusRing}`}
+                  >
+                    Admin
+                  </Link>
+                )}
                 <Link
                   to={profileRoute}
-                  className="group flex items-center gap-2 rounded-full p-0.5 pr-1 transition-colors
-                             hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
-                             sm:pr-2.5"
+                  aria-label="Your profile"
+                  className={`group relative rounded-full p-0.5 bg-gradient-to-tr from-gray-900 via-red-600 to-amber-400 ${focusRing}`}
                 >
-                  <Avatar className="h-9 w-9 ring-2 ring-white transition-transform group-hover:scale-105">
+                  <Avatar className="h-8 w-8 sm:h-9 sm:w-9 border-2 border-white transition-transform duration-200 group-hover:scale-95">
                     <AvatarImage src={getAvatarUrl(user?.avatar)} />
-                    <AvatarFallback className="bg-gray-200 text-xs font-bold text-gray-700">
+                    <AvatarFallback className="bg-gray-100 text-gray-800 text-xs font-bold">
                       {getUserInitials()}
+                      {getRoleBadge() && <span className="ml-0.5 text-[8px]">{getRoleBadge()}</span>}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="hidden min-w-0 flex-col leading-tight lg:flex">
-                    <span className="max-w-[120px] truncate text-xs font-semibold text-gray-900">
-                      {user?.fullname || "Account"}
-                    </span>
-                    {userRole === "admin" && (
-                      <span className="text-[10px] font-bold uppercase tracking-wide text-purple-600">
-                        Admin
-                      </span>
-                    )}
-                  </div>
                 </Link>
               </div>
             ) : (
-              <Link
-                to="/login"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-black px-3.5 text-xs
-                           font-semibold text-white transition-colors hover:bg-gray-800
-                           focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
-                           sm:gap-2 sm:px-4"
-              >
-                <User size={16} />
-                <span className="hidden sm:inline">Sign in</span>
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/login"
+                  className={`${iconButton} md:w-auto md:px-4 md:gap-2`}
+                  aria-label="Log in"
+                >
+                  <User size={20} />
+                  <span className="hidden md:inline text-sm font-semibold">Log in</span>
+                </Link>
+                <Link
+                  to="/signup"
+                  className={`hidden lg:inline-flex rounded-full bg-black px-5 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-gray-800 hover:shadow-lg ${focusRing}`}
+                >
+                  Sign up
+                </Link>
+              </div>
             )}
           </div>
         </div>
 
-        {/* ─── Desktop primary nav ─────────────────────── */}
-        <nav aria-label="Primary" className="relative hidden lg:block">
-          <ul className="flex items-center justify-center gap-0.5 pb-2">
-            {navItems.map((item) => {
-              const active = isLinkActive(item.link);
-              return (
-                <li key={item.label}>
-                  <Link
-                    to={item.link}
-                    aria-current={active ? "page" : undefined}
-                    className={`relative rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider
-                                transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
-                                ${active
-                                  ? "bg-black text-white"
-                                  : "text-gray-600 hover:bg-gray-100 hover:text-black"}`}
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              );
-            })}
-
-            {/* Categories mega-dropdown */}
-            <li ref={catMenuRef} className="relative">
-              <button
-                onClick={() => setDesktopCatOpen((v) => !v)}
-                aria-expanded={desktopCatOpen}
-                aria-haspopup="true"
-                className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-semibold
-                            uppercase tracking-wider transition-colors focus:outline-none
-                            focus-visible:ring-2 focus-visible:ring-red-500
-                            ${desktopCatOpen
-                              ? "bg-gray-100 text-black"
-                              : "text-gray-600 hover:bg-gray-100 hover:text-black"}`}
-              >
-                Categories
-                <FiChevronDown
-                  size={13}
-                  className={`transition-transform duration-300 ${desktopCatOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-
-              <div
-                className={`absolute left-1/2 top-full z-50 mt-2 w-[min(640px,90vw)] -translate-x-1/2
-                            origin-top rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl
-                            transition-all duration-200
-                            ${desktopCatOpen
-                              ? "pointer-events-auto visible scale-100 opacity-100"
-                              : "pointer-events-none invisible scale-95 opacity-0"}`}
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                    Browse beats
-                  </p>
-                  <Link
-                    to="/news"
-                    onClick={() => setDesktopCatOpen(false)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600
-                               hover:underline"
-                  >
-                    All news <FiArrowUpRight size={12} />
-                  </Link>
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {categoriesLoading
-                    ? [...Array(6)].map((_, i) => (
-                        <div key={i} className="h-10 animate-pulse rounded-lg bg-gray-100" />
-                      ))
-                    : categories.map((cat) => {
-                        const c = beatColor(cat);
-                        return (
-                          <Link
-                            key={cat}
-                            to={`/news?category=${encodeURIComponent(cat)}`}
-                            onClick={() => setDesktopCatOpen(false)}
-                            className="group flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-all"
-                            style={{ background: c.bg, color: c.fg, borderColor: c.ring }}
-                          >
-                            <span className="truncate">{cat}</span>
-                            <FiArrowUpRight
-                              size={14}
-                              className="opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"
-                            />
-                          </Link>
-                        );
-                      })}
-                </div>
-              </div>
-            </li>
+        {/* ─── PRIMARY NAV (swipeable on small screens) ──── */}
+        <nav
+          aria-label="Primary"
+          className="-mx-3 sm:-mx-6 lg:mx-0 overflow-x-auto border-t border-gray-100 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <ul className="mx-auto flex w-max items-center gap-1 px-3 py-2 lg:gap-2">
+            {navItems.map((item) => (
+              <li key={item.label}>
+                <Link
+                  to={item.link}
+                  aria-current={isLinkActive(item.link) ? "page" : undefined}
+                  className={`block whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider transition-all duration-200 ${focusRing} ${
+                    isLinkActive(item.link)
+                      ? "bg-black text-white shadow-md shadow-gray-900/20"
+                      : "text-gray-600 hover:bg-gray-100 hover:text-black"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
           </ul>
         </nav>
       </div>
 
-      {/* ─── Search command palette ─────────────────────── */}
-      {searchOpen && (
-        <div
-          className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 p-4 backdrop-blur-sm sm:p-8"
-          onClick={() => setSearchOpen(false)}
-          style={{ animation: "drawerIn .18s ease-out" }}
-        >
-          <form
-            onSubmit={handleSearchSubmit}
-            ref={searchPanelRef}
-            onClick={(e) => e.stopPropagation()}
-            className="mt-[8vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-gray-200
-                       bg-white shadow-2xl"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Search"
-          >
-            <div className="relative border-b border-gray-100">
-              <FiSearch size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+      {/* ─── Search Panel ─────────────────────────────────── */}
+      <div
+        className={`overflow-hidden duration-300 ease-in-out ${
+          searchOpen
+            ? "visible max-h-[70dvh] overflow-y-auto opacity-100 border-t border-gray-200 transition-[max-height,opacity]"
+            : "invisible max-h-0 opacity-0 transition-[max-height,opacity,visibility]"
+        }`}
+      >
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 sm:py-5">
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
-                onChange={(e) => { setSearchQuery(e.target.value); setActiveIndex(-1); }}
-                placeholder="Search articles, topics, or keywords…"
-                className="w-full bg-transparent py-4 pl-12 pr-24 text-base text-gray-900
-                           placeholder:text-gray-400 focus:outline-none"
-                aria-label="Search query"
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search articles, topics, or keywords..."
+                enterKeyHint="search"
+                className="w-full rounded-full border border-gray-200 bg-gray-50 py-3 pl-11 pr-11 text-base text-gray-900 transition-all focus:border-black focus:bg-white focus:outline-none focus:ring-4 focus:ring-gray-900/5"
+                aria-label="Search"
               />
-              {searchQuery ? (
+              {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => { setSearchQuery(""); searchInputRef.current?.focus(); }}
+                  onClick={() => {
+                    setSearchQuery("");
+                    searchInputRef.current?.focus();
+                  }}
                   aria-label="Clear search"
-                  className="absolute right-14 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center
-                             rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-black"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-gray-400 hover:bg-gray-200 hover:text-black"
                 >
-                  <FiX size={15} />
+                  <FiX size={16} />
                 </button>
-              ) : null}
-              <kbd className="absolute right-4 top-1/2 -translate-y-1/2 rounded-md border border-gray-200
-                              bg-gray-50 px-1.5 py-0.5 font-mono text-[10px] text-gray-400">
-                ESC
-              </kbd>
-            </div>
-
-            {/* Suggestions */}
-            <div className="max-h-[55vh] overflow-y-auto p-2">
-              {searchSuggestions.length === 0 ? (
-                <p className="px-4 py-8 text-center text-sm text-gray-400">No suggestions</p>
-              ) : (
-                <>
-                  <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                    {searchQuery ? "Matching beats" : "Popular beats"}
-                  </p>
-                  <ul>
-                    {searchSuggestions.map((s, idx) => {
-                      const c = beatColor(s.label);
-                      const active = idx === activeIndex;
-                      return (
-                        <li key={s.label}>
-                          <button
-                            type="button"
-                            onMouseEnter={() => setActiveIndex(idx)}
-                            onClick={() => {
-                              navigate(s.link);
-                              setSearchOpen(false);
-                              setSearchQuery("");
-                            }}
-                            className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5
-                                        text-left text-sm transition-colors
-                                        ${active ? "bg-gray-100 text-black" : "text-gray-700 hover:bg-gray-50"}`}
-                          >
-                            <span className="flex items-center gap-2.5">
-                              <span
-                                className="h-2 w-2 shrink-0 rounded-full"
-                                style={{ background: c.fg }}
-                              />
-                              {s.label}
-                            </span>
-                            <FiChevronRight size={14} className="text-gray-400" />
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
               )}
             </div>
-
-            {/* Footer */}
-            <div className="flex items-center justify-between gap-2 border-t border-gray-100
-                            bg-gray-50/60 px-4 py-2 text-[11px] text-gray-500">
-              <span className="hidden sm:inline">
-                Navigate <kbd className="rounded border border-gray-200 bg-white px-1">↑</kbd>{" "}
-                <kbd className="rounded border border-gray-200 bg-white px-1">↓</kbd> · Enter to search
-              </span>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 rounded-md bg-black px-3 py-1.5
-                           text-[11px] font-semibold text-white transition-colors hover:bg-gray-800"
-              >
-                <FiSearch size={12} /> Search
-              </button>
-            </div>
+            <button
+              type="submit"
+              className={`hidden sm:block shrink-0 rounded-full bg-black px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-gray-800 ${focusRing}`}
+            >
+              Search
+            </button>
           </form>
-        </div>
-      )}
 
-      {/* ─── Sidebar backdrop ───────────────────────────── */}
+          {!searchQuery && categories.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-[11px] font-bold uppercase tracking-widest text-gray-400">
+                Popular
+              </span>
+              {categories.slice(0, 5).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    navigate(`/news?category=${encodeURIComponent(cat)}`);
+                    setSearchOpen(false);
+                  }}
+                  style={{ color: beatColor(cat).fg, backgroundColor: beatColor(cat).bg }}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-transform hover:-translate-y-0.5 ${focusRing}`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ─── Backdrop ─────────────────────────────────────── */}
       <div
+        className={`fixed inset-0 h-[100dvh] bg-gray-900/50 backdrop-blur-sm z-40 transition-opacity duration-300 ease-in-out ${
+          sidebarOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
         onClick={closeSidebar}
         aria-hidden="true"
-        className={`fixed inset-0 z-40 bg-black/45 backdrop-blur-sm transition-opacity duration-300
-                    ${sidebarOpen ? "visible opacity-100" : "invisible opacity-0"}`}
       />
 
-      {/* ─── Sidebar drawer ─────────────────────────────── */}
-      <aside
+      {/* ─── Sidebar (Drawer) ──────────────────────────────── */}
+      <div
         id="sidebar-drawer"
         ref={sidebarRef}
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className={`fixed top-0 left-0 h-[100dvh] w-[320px] sm:w-[360px] max-w-[88vw] overflow-hidden rounded-r-3xl bg-white z-50 duration-300 ease-out ${
+          sidebarOpen
+            ? "visible translate-x-0 shadow-2xl transition-[translate,transform]"
+            : "invisible -translate-x-full transition-[translate,transform,visibility]"
+        }`}
         role="dialog"
         aria-modal="true"
         aria-label="Navigation menu"
         aria-hidden={!sidebarOpen}
-        className={`fixed right-0 top-0 z-50 flex h-[100dvh] w-[min(340px,88vw)] flex-col bg-white
-                    shadow-2xl transition-transform duration-300 ease-out will-change-transform
-                    ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3.5
-                        bg-gradient-to-r from-gray-50 to-white">
-          <div className="flex items-center gap-2">
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-black text-white">
-              <FiFeather size={16} />
+        <div className="flex flex-col h-full">
+          {/* Header */}
+          <div className="flex shrink-0 items-center justify-between bg-gray-950 px-5 py-4 text-white">
+            <div className="flex items-center gap-3">
+              <span className="rounded-xl bg-white/10 p-2">
+                <FiFeather size={18} />
+              </span>
+              <div>
+                <p className="text-sm font-extrabold tracking-wide">FeatheredNews</p>
+                <p className="text-[10px] uppercase tracking-[3px] text-gray-400">Stories That Soar</p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm font-bold leading-tight text-gray-900">Menu</p>
-              <p className="text-[10px] uppercase tracking-wider text-gray-400">Feathered News</p>
-            </div>
-          </div>
-          <button
-            ref={closeButtonRef}
-            onClick={closeSidebar}
-            aria-label="Close menu"
-            className="grid h-9 w-9 place-items-center rounded-full text-gray-600 transition-colors
-                       hover:bg-gray-200 hover:text-black focus:outline-none
-                       focus-visible:ring-2 focus-visible:ring-red-500"
-          >
-            <FiX size={20} />
-          </button>
-        </div>
-
-        {/* User card */}
-        {user && (
-          <div className="border-b border-gray-100 p-4">
-            <Link
-              to={profileRoute}
+            <button
+              ref={closeButtonRef}
               onClick={closeSidebar}
-              className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-gray-50"
+              className={`rounded-full p-2 transition-all hover:rotate-90 hover:bg-white/10 ${focusRing}`}
+              aria-label="Close menu"
             >
-              <Avatar className="h-12 w-12 ring-2 ring-white transition-transform group-hover:scale-105">
-                <AvatarImage src={getAvatarUrl(user?.avatar)} />
-                <AvatarFallback className="bg-gray-200 text-sm font-bold text-gray-700">
-                  {getUserInitials()}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-gray-900">
-                  {user?.fullname || "User"}
-                </p>
-                <p className="truncate text-xs text-gray-500">{user?.email || ""}</p>
-                {userRole === "admin" && (
-                  <span className="mt-1 inline-block rounded bg-black px-2 py-0.5 text-[9px]
-                                   font-bold uppercase text-white">
-                    Admin
-                  </span>
-                )}
-              </div>
-              <FiChevronRight size={18} className="text-gray-400 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </div>
-        )}
-
-        {/* Nav */}
-        <nav className="flex-1 overflow-y-auto py-2 [scrollbar-width:thin]
-                        [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full
-                        [&::-webkit-scrollbar-thumb]:bg-gray-300">
-          <ul className="space-y-0.5">
-            {mobileNavItems.map((item) => {
-              const subItems = item.sub || [];
-              const hasSub = subItems.length > 0;
-              const active = location.pathname === item.link;
-
-              if (hasSub) {
-                const open = mobileOpenDropdown === item.label;
-                return (
-                  <li key={item.label} className="border-b border-gray-100 last:border-0">
-                    <button
-                      onClick={() => toggleMobileDropdown(item.label)}
-                      aria-expanded={open}
-                      className={`flex w-full items-center px-4 py-3 text-left transition-colors
-                                  hover:bg-gray-50 ${active ? "bg-gray-50" : ""}`}
-                    >
-                      <span className="flex-1 text-sm font-medium text-gray-800">{item.label}</span>
-                      <FiChevronDown
-                        size={16}
-                        className={`text-gray-400 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
-                      />
-                    </button>
-                    <div
-                      className={`overflow-hidden transition-[max-height] duration-300 ease-in-out
-                                  ${open ? "max-h-[600px]" : "max-h-0"}`}
-                    >
-                      <ul className="bg-gray-50/80 py-1">
-                        {categoriesLoading ? (
-                          <li className="flex gap-2 px-8 py-2.5">
-                            <PillSkeleton w="w-16" />
-                            <PillSkeleton w="w-20" />
-                          </li>
-                        ) : (
-                          subItems.map((sub) => {
-                            const c = beatColor(sub.label);
-                            return (
-                              <li key={sub.label}>
-                                <Link
-                                  to={sub.link}
-                                  onClick={closeSidebar}
-                                  className="flex items-center gap-2.5 px-8 py-2.5 text-sm
-                                             text-gray-600 transition-colors hover:bg-gray-100 hover:text-black"
-                                >
-                                  <span
-                                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                                    style={{ background: c.fg }}
-                                  />
-                                  {sub.label}
-                                </Link>
-                              </li>
-                            );
-                          })
-                        )}
-                      </ul>
-                    </div>
-                  </li>
-                );
-              }
-
-              return (
-                <li key={item.label}>
-                  <Link
-                    to={item.link}
-                    aria-current={active ? "page" : undefined}
-                    onClick={closeSidebar}
-                    className={`flex items-center px-4 py-3 text-sm font-medium transition-colors
-                                hover:bg-gray-50 ${active ? "bg-gray-50 text-black" : "text-gray-700"}`}
-                  >
-                    <span className="flex-1">{item.label}</span>
-                    {active && <span className="h-1.5 w-1.5 rounded-full bg-black" />}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
-        {/* Footer */}
-        <div className="border-t border-gray-200 bg-gray-50/60">
-          <div className="flex items-center justify-center gap-2.5 border-b border-gray-200 px-4 py-3">
-            {[
-              { href: "#", label: "Facebook", icon: FaFacebookF },
-              { href: "https://x.com/feathered_pen", label: "Twitter", icon: FaXTwitter },
-              { href: "#", label: "Instagram", icon: FaInstagram },
-              { href: "https://youtube.com/@featheredpen1?si=AXxxHTs8adUmQQlo", label: "YouTube", icon: FaYoutube },
-            ].map(({ href, label, icon: Icon }) => (
-              <a
-                key={label}
-                href={href}
-                aria-label={label}
-                target={href.startsWith("http") ? "_blank" : undefined}
-                rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
-                className="grid h-9 w-9 place-items-center rounded-full border border-gray-300
-                           text-gray-600 transition-all hover:border-black hover:bg-black hover:text-white"
-              >
-                <Icon size={15} />
-              </a>
-            ))}
+              <FiX size={22} />
+            </button>
           </div>
 
-          <div className="p-4">
-            {user ? (
-              <div className="flex flex-col gap-2">
-                {userRole === "admin" && (
-                  <Link
-                    to="/admin/dashboard"
-                    onClick={closeSidebar}
-                    className="flex items-center justify-center rounded-lg bg-gray-100 px-4 py-2.5
-                               text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200"
-                  >
-                    Admin Panel
-                  </Link>
-                )}
-                <button
-                  onClick={logoutHandler}
-                  className="flex items-center justify-center rounded-lg bg-red-50 px-4 py-2.5
-                             text-sm font-medium text-red-600 transition-colors hover:bg-red-100"
-                >
-                  Sign Out
-                </button>
-              </div>
-            ) : (
-              <div className="flex gap-2">
+          {/* Body: on short screens everything below the header scrolls together */}
+          <div className="flex min-h-0 flex-1 flex-col [@media(max-height:640px)]:overflow-y-auto">
+            {/* User Profile */}
+            {user && (
+              <div className="shrink-0 px-4 pt-4">
                 <Link
-                  to="/login"
+                  to={profileRoute}
                   onClick={closeSidebar}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-black
-                             px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-gray-800"
+                  className={`group flex items-center gap-3 rounded-2xl border border-gray-200 bg-gradient-to-br from-gray-50 to-white p-3 transition-shadow hover:shadow-md ${focusRing}`}
                 >
-                  <FiLogIn size={15} /> Log In
-                </Link>
-                <Link
-                  to="/signup"
-                  onClick={closeSidebar}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-gray-100
-                             px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200"
-                >
-                  <FiUser size={15} /> Sign Up
+                  <Avatar className="h-12 w-12">
+                    <AvatarImage src={getAvatarUrl(user?.avatar)} />
+                    <AvatarFallback className="bg-gray-200 text-gray-700 text-sm font-bold">
+                      {getUserInitials()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{user?.fullname || "User"}</p>
+                    <p className="text-xs text-gray-500 truncate">{user?.email || ""}</p>
+                    {userRole === "admin" && (
+                      <span className="inline-block mt-1 text-[9px] font-bold uppercase tracking-wider bg-black text-white px-2 py-0.5 rounded-full">
+                        Admin
+                      </span>
+                    )}
+                  </div>
+                  <FiChevronRight className="text-gray-400 transition-transform group-hover:translate-x-1 group-hover:text-black" size={18} />
                 </Link>
               </div>
             )}
+
+            {/* Navigation Links */}
+            <nav
+              aria-label="Menu"
+              className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 [@media(max-height:640px)]:flex-none [@media(max-height:640px)]:overflow-visible"
+            >
+              <ul className="space-y-1">
+                {mobileNavItems.map((item) => {
+                  const subItems = item.sub || [];
+                  const hasSub = subItems.length > 0;
+                  const isActive = location.pathname === item.link;
+
+                  if (hasSub) {
+                    const isOpen = mobileOpenDropdown === item.label;
+                    return (
+                      <li key={item.label}>
+                        <button
+                          onClick={() => toggleMobileDropdown(item.label)}
+                          className={`flex items-center w-full rounded-xl px-4 py-3 text-left transition-colors hover:bg-gray-100 ${focusRing} ${
+                            isOpen ? "bg-gray-100" : ""
+                          }`}
+                          aria-expanded={isOpen}
+                        >
+                          <span className="flex-1 font-semibold text-gray-800">{item.label}</span>
+                          <span className="mr-2 rounded-full bg-gray-200 px-2 text-[11px] font-bold text-gray-600">
+                            {subItems.length}
+                          </span>
+                          <FiChevronDown
+                            className={`text-gray-400 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
+                            size={16}
+                          />
+                        </button>
+                        <div
+                          className={`overflow-hidden duration-300 ease-in-out ${
+                            isOpen
+                              ? "visible max-h-[1000px] transition-[max-height]"
+                              : "invisible max-h-0 transition-[max-height,visibility]"
+                          }`}
+                        >
+                          <ul className="grid grid-cols-2 gap-2 px-1 py-2">
+                            {categoriesLoading ? (
+                              <li className="col-span-2 flex gap-2 px-3">
+                                <PillSkeleton w="w-16" />
+                                <PillSkeleton w="w-20" />
+                              </li>
+                            ) : (
+                              subItems.map((sub) => (
+                                <li key={sub.label} className="min-w-0">
+                                  <Link
+                                    to={sub.link}
+                                    onClick={closeSidebar}
+                                    className={`flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-700 transition-colors hover:border-gray-900 hover:text-black ${focusRing}`}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className="h-2 w-2 shrink-0 rounded-full"
+                                      style={{ backgroundColor: beatColor(sub.label).fg }}
+                                    />
+                                    <span className="truncate">{sub.label}</span>
+                                  </Link>
+                                </li>
+                              ))
+                            )}
+                          </ul>
+                        </div>
+                      </li>
+                    );
+                  }
+
+                  return (
+                    <li key={item.label}>
+                      <Link
+                        to={item.link}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={closeSidebar}
+                        className={`group flex items-center rounded-xl px-4 py-3 transition-all duration-200 ${focusRing} ${
+                          isActive ? "bg-black text-white shadow-md" : "text-gray-800 hover:bg-gray-100"
+                        }`}
+                      >
+                        <span className="font-semibold">{item.label}</span>
+                        <FiChevronRight
+                          size={16}
+                          className={`ml-auto transition-all group-hover:translate-x-1 ${
+                            isActive ? "text-white" : "text-gray-300 group-hover:text-black"
+                          }`}
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+
+            {/* Footer */}
+            <div className="shrink-0 border-t border-gray-200 bg-gray-50 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <div className="mb-4 flex justify-center gap-3">
+                {socialLinks.map(({ label, href, Icon }) => (
+                  <a key={label} href={href} aria-label={label} className={socialButton}>
+                    <Icon size={15} />
+                  </a>
+                ))}
+              </div>
+              {user ? (
+                <div className="flex gap-2">
+                  {userRole === "admin" && (
+                    <Link
+                      to="/admin/dashboard"
+                      onClick={closeSidebar}
+                      className={`flex flex-1 items-center justify-center rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white hover:bg-gray-800 ${focusRing}`}
+                    >
+                      Admin Panel
+                    </Link>
+                  )}
+                  <button
+                    onClick={logoutHandler}
+                    className={`flex flex-1 items-center justify-center rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-100 ${focusRing}`}
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Link
+                    to="/login"
+                    onClick={closeSidebar}
+                    className={`flex-1 flex items-center justify-center gap-2 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white hover:bg-gray-800 ${focusRing}`}
+                  >
+                    <FiLogIn size={16} />
+                    Log In
+                  </Link>
+                  <Link
+                    to="/signup"
+                    onClick={closeSidebar}
+                    className={`flex-1 flex items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-800 hover:bg-gray-100 ${focusRing}`}
+                  >
+                    <FiUser size={16} />
+                    Sign Up
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </aside>
+      </div>
     </header>
   );
 };
