@@ -51,18 +51,24 @@ const ScrollToTop = () => {
 
 const RootLayout = () => {
   const { pathname } = useLocation();
+
   const isAuthPage =
     ["/signup", "/login", "/forgot-password", "/auth-success"].includes(pathname) ||
     pathname.startsWith("/verify") ||
     pathname.startsWith("/verify-otp") ||
     pathname.startsWith("/change-password");
 
+  // ✅ Hide Navbar + Footer on every /admin/* route
+  const isAdminPage = pathname.startsWith("/admin");
+
+  const showChrome = !isAuthPage && !isAdminPage;
+
   return (
     <>
-      {!isAuthPage && <Navbar />}
+      {showChrome && <Navbar />}
       <ScrollToTop />
       <Outlet />
-      {!isAuthPage && <Footer />}
+      {showChrome && <Footer />}
     </>
   );
 };
@@ -118,7 +124,6 @@ const router = createBrowserRouter([
 
 const App = () => <RouterProvider router={router} />;
 export default App;
-
 
 
 
