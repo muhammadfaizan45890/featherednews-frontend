@@ -405,15 +405,14 @@ const Navbar = () => {
       `}</style>
 
       <div className="mx-auto w-full max-w-[1400px] px-3 sm:px-5 lg:px-8">
-        {/* ─── Top bar ─────────────────────────────────── */}
+        {/* ─── Top bar (3-column grid for true centering) ── */}
         <div
-          className={`relative flex items-center justify-between gap-2 transition-[padding] duration-300 ${
-            isScrolled ? "py-2.5 sm:py-3" : "py-3.5 sm:py-4 md:py-4"
+          className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 transition-[padding] duration-300 ${
+            isScrolled ? "py-2.5 sm:py-3" : "py-3 sm:py-4 md:py-4"
           }`}
         >
-          {/* Left: menu (mobile/tablet ONLY) + search */}
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
-            {/* Hamburger — hidden on desktop (lg+) */}
+          {/* Left: menu (mobile/tablet) + search */}
+          <div className="flex items-center justify-start gap-0.5 sm:gap-2.5">
             <button
               ref={menuButtonRef}
               onClick={toggleSidebar}
@@ -430,7 +429,6 @@ const Navbar = () => {
               </span>
             </button>
 
-            {/* Search icon (mobile/tablet) */}
             <button
               onClick={() => setSearchOpen(true)}
               aria-label="Search"
@@ -459,11 +457,11 @@ const Navbar = () => {
             </button>
           </div>
 
-          {/* Center: logo — bigger & bolder on mobile */}
+          {/* Center: logo — balanced & centered */}
           <Link
             to="/"
             aria-label="Feathered News — Home"
-            className="absolute left-1/2 -translate-x-1/2 rounded text-center
+            className="justify-self-center rounded text-center
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black
                        transition-opacity hover:opacity-80"
           >
@@ -471,27 +469,26 @@ const Navbar = () => {
               <FiFeather
                 className="shrink-0 text-black"
                 style={{
-                  width: "clamp(24px, 6.5vw, 34px)",
-                  height: "clamp(24px, 6.5vw, 34px)",
+                  width: "clamp(19px, 4.8vw, 30px)",
+                  height: "clamp(19px, 4.8vw, 30px)",
                 }}
               />
               <h1
                 className="whitespace-nowrap font-black leading-none tracking-tight"
-                style={{ fontSize: "clamp(1.35rem, 5.5vw, 2rem)" }}
+                style={{ fontSize: "clamp(1.05rem, 4vw, 1.75rem)" }}
               >
                 <span className="font-light text-gray-800">𝙵𝙴𝙰𝚃𝙷𝙴𝚁𝙴𝙳</span>
                 <span className="font-extrabold text-black">NEWS</span>
               </h1>
             </div>
-            <p className="mt-1 text-[9px] font-light uppercase tracking-[0.3em] text-gray-400
-                          sm:mt-1.5 sm:text-[10px] sm:tracking-[0.4em] md:tracking-[0.5em]">
+            <p className="mt-0.5 text-[8px] font-light uppercase tracking-[0.25em] text-gray-400
+                          sm:mt-1 sm:text-[10px] sm:tracking-[0.4em]">
               Stories That Soar
             </p>
           </Link>
 
           {/* Right: socials + auth */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Socials (desktop) */}
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2">
             <div className="hidden items-center gap-1.5 xl:flex">
               {[
                 { href: "#", label: "Facebook", icon: FaFacebookF },
@@ -514,7 +511,6 @@ const Navbar = () => {
               ))}
             </div>
 
-            {/* Auth */}
             {user ? (
               <Link
                 to={profileRoute}
@@ -540,7 +536,6 @@ const Navbar = () => {
                 </div>
               </Link>
             ) : (
-              /* Simple black user icon — no background pill */
               <Link
                 to="/login"
                 aria-label="Log in"
@@ -549,7 +544,7 @@ const Navbar = () => {
                            transition-colors hover:bg-gray-100 hover:text-black
                            focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
               >
-                <User size={22} strokeWidth={1.75} className="sm:size-6" />
+                <User size={21} strokeWidth={1.75} className="sm:size-[22px]" />
               </Link>
             )}
           </div>
@@ -577,7 +572,6 @@ const Navbar = () => {
               );
             })}
 
-            {/* Categories mega-dropdown */}
             <li ref={catMenuRef} className="relative">
               <button
                 onClick={() => setDesktopCatOpen((v) => !v)}
@@ -987,7 +981,6 @@ const Navbar = () => {
 };
 
 export default Navbar;
-
 
 
 
