@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   FiSearch, FiMenu, FiChevronDown, FiX, FiUser, FiFeather,
-  FiLogIn, FiChevronRight, FiCommand, FiArrowUpRight,
+  FiLogIn, FiChevronRight, FiArrowUpRight,
 } from "react-icons/fi";
 import { FaFacebookF, FaInstagram, FaYoutube } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
@@ -202,16 +202,15 @@ const Navbar = () => {
     return () => document.removeEventListener("keydown", onEsc);
   }, []);
 
-  /* ─── "/" & "⌘K" open search ─────────────────────────── */
+  /* ─── "/" opens search ───────────────────────────────── */
   useEffect(() => {
     const onKey = (e) => {
       const tag = document.activeElement?.tagName;
       const typing =
         tag === "INPUT" || tag === "TEXTAREA" ||
         document.activeElement?.isContentEditable;
-      const cmdK = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k";
       const slash = e.key === "/" && !typing;
-      if (cmdK || slash) {
+      if (slash) {
         e.preventDefault();
         setSearchOpen(true);
       }
@@ -432,7 +431,7 @@ const Navbar = () => {
             <button
               onClick={() => setSearchOpen(true)}
               aria-label="Search"
-              title="Search ( / )"
+              title="Search"
               className="grid h-10 w-10 place-items-center rounded-full text-gray-700
                          transition-colors hover:bg-gray-100 hover:text-black
                          focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
@@ -441,7 +440,7 @@ const Navbar = () => {
               <FiSearch size={19} />
             </button>
 
-            {/* Desktop search pill */}
+            {/* Desktop search pill — no K badge */}
             <button
               onClick={() => setSearchOpen(true)}
               className="hidden items-center gap-2 rounded-full border border-gray-200 bg-gray-50/60
@@ -450,14 +449,10 @@ const Navbar = () => {
             >
               <FiSearch size={15} />
               <span>Search…</span>
-              <kbd className="ml-4 inline-flex items-center gap-0.5 rounded-md border border-gray-200
-                              bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-gray-500">
-                <FiCommand size={10} /> K
-              </kbd>
             </button>
           </div>
 
-          {/* Center: logo — balanced & centered */}
+          {/* Center: logo — centered; text slightly larger on small screens */}
           <Link
             to="/"
             aria-label="Feathered News — Home"
@@ -469,13 +464,13 @@ const Navbar = () => {
               <FiFeather
                 className="shrink-0 text-black"
                 style={{
-                  width: "clamp(19px, 4.8vw, 30px)",
-                  height: "clamp(19px, 4.8vw, 30px)",
+                  width: "clamp(20px, 5vw, 30px)",
+                  height: "clamp(20px, 5vw, 30px)",
                 }}
               />
               <h1
                 className="whitespace-nowrap font-black leading-none tracking-tight"
-                style={{ fontSize: "clamp(1.05rem, 4vw, 1.75rem)" }}
+                style={{ fontSize: "clamp(1.22rem, 4.8vw, 1.75rem)" }}
               >
                 <span className="font-light text-gray-800">𝙵𝙴𝙰𝚃𝙷𝙴𝚁𝙴𝙳</span>
                 <span className="font-extrabold text-black">NEWS</span>
@@ -981,7 +976,6 @@ const Navbar = () => {
 };
 
 export default Navbar;
-
 
 
 
