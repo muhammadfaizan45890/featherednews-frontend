@@ -223,7 +223,7 @@ const News = () => {
           Stay Informed
         </p>
         <h1 className="text-3xl xs:text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight mt-1">
-          All News
+          News
         </h1>
         <p className="text-gray-600 mt-2 text-sm sm:text-base md:text-lg max-w-2xl">
           Discover the latest stories from around the world.
