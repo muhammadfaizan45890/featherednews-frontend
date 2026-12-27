@@ -1,37 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  FiHome, FiArrowLeft, FiBookOpen, FiSearch, FiX,
-  FiCompass, FiMail, FiFeather,
+  FiHome, FiArrowLeft, FiBookOpen, FiMail, FiFeather,
 } from "react-icons/fi";
 
 const NotFound = () => {
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
-  const inputRef = useRef(null);
-
-  /* ⌘K / "/" focuses the search field */
-  useEffect(() => {
-    const onKey = (e) => {
-      const tag = document.activeElement?.tagName;
-      const typing =
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        document.activeElement?.isContentEditable;
-      if (e.key === "/" && !typing) {
-        e.preventDefault();
-        inputRef.current?.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    const q = query.trim();
-    if (q) navigate(`/news?search=${encodeURIComponent(q)}`);
-  };
 
   const handleBack = () => {
     if (window.history.length > 1) navigate(-1);
@@ -66,7 +40,7 @@ const NotFound = () => {
 
       {/* ── Content ───────────────────────────────────────── */}
       <div className="mx-auto w-full max-w-3xl text-center">
-        {/* Animated 404 */}
+        {/* 404 */}
         <div className="relative mb-8 select-none sm:mb-10">
           <h1
             className="font-black leading-none tracking-tighter text-zinc-100
@@ -85,20 +59,6 @@ const NotFound = () => {
               404
             </span>
           </div>
-
-          {/* Floating compass badge */}
-          <div
-            className="absolute left-1/2 top-full -translate-x-1/2 -translate-y-1/2
-                       grid h-14 w-14 place-items-center rounded-full bg-white
-                       shadow-lg ring-1 ring-zinc-200 dark:bg-zinc-900
-                       dark:ring-zinc-700 sm:h-16 sm:w-16
-                       animate-[float_4s_ease-in-out_infinite]"
-          >
-            <FiCompass
-              size={26}
-              className="text-zinc-900 dark:text-white sm:size-7"
-            />
-          </div>
         </div>
 
         {/* Headline */}
@@ -114,65 +74,9 @@ const NotFound = () => {
           temporarily unavailable. Let's get you back on track.
         </p>
 
-        {/* Quick search */}
-        <form
-          onSubmit={handleSearch}
-          role="search"
-          className="mx-auto mt-8 flex w-full max-w-md items-center gap-2
-                     sm:mt-10"
-        >
-          <div className="relative flex-1">
-            <FiSearch
-              size={17}
-              className="pointer-events-none absolute left-3.5 top-1/2
-                         -translate-y-1/2 text-zinc-400"
-            />
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search articles, topics…"
-              aria-label="Search articles"
-              className="w-full rounded-xl border border-zinc-200 bg-white py-3
-                         pl-10 pr-10 text-sm text-zinc-900 shadow-sm outline-none
-                         transition placeholder:text-zinc-400
-                         focus:border-black focus:ring-2 focus:ring-black/10
-                         dark:border-zinc-700 dark:bg-zinc-900 dark:text-white
-                         dark:placeholder:text-zinc-500 dark:focus:border-white
-                         dark:focus:ring-white/10"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  inputRef.current?.focus();
-                }}
-                aria-label="Clear search"
-                className="absolute right-3 top-1/2 grid h-6 w-6 -translate-y-1/2
-                           place-items-center rounded-full text-zinc-400
-                           transition-colors hover:bg-zinc-100 hover:text-black
-                           dark:hover:bg-zinc-800 dark:hover:text-white"
-              >
-                <FiX size={14} />
-              </button>
-            )}
-          </div>
-          <button
-            type="submit"
-            className="shrink-0 rounded-xl bg-black px-5 py-3 text-sm font-semibold
-                       text-white shadow-sm transition-all hover:bg-zinc-800
-                       active:scale-[0.98] dark:bg-white dark:text-black
-                       dark:hover:bg-zinc-200"
-          >
-            Search
-          </button>
-        </form>
-
         {/* Primary actions */}
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2
-                        sm:gap-4 sm:max-w-lg sm:mx-auto">
+        <div className="mx-auto mt-8 grid max-w-lg grid-cols-1 gap-3
+                        sm:mt-10 sm:grid-cols-2 sm:gap-4">
           <Link
             to="/"
             className="group inline-flex items-center justify-center gap-2
@@ -212,11 +116,11 @@ const NotFound = () => {
                         sm:mt-10">
           <button
             onClick={handleBack}
-            className="inline-flex items-center gap-1.5 font-medium
+            className="inline-flex items-center gap-1.5 rounded font-medium
                        transition-colors hover:text-zinc-900
-                       dark:hover:text-white focus:outline-none
-                       focus-visible:ring-2 focus-visible:ring-black
-                       rounded dark:focus-visible:ring-white"
+                       focus:outline-none focus-visible:ring-2
+                       focus-visible:ring-black dark:hover:text-white
+                       dark:focus-visible:ring-white"
           >
             <FiArrowLeft size={15} />
             Go back
@@ -252,20 +156,6 @@ const NotFound = () => {
           Feathered News — Stories That Soar
         </span>
       </footer>
-
-      {/* Keyframes */}
-      <style>{`
-        @keyframes float {
-          0%, 100% { transform: translate(-50%, -50%) translateY(0); }
-          50%      { transform: translate(-50%, -50%) translateY(-6px); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          *, *::before, *::after {
-            animation-duration: .001ms !important;
-            transition-duration: .001ms !important;
-          }
-        }
-      `}</style>
     </main>
   );
 };
