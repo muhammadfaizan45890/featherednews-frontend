@@ -1,63 +1,86 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { toast } from "sonner";
-import axios from "axios"; // ✅ Required for fallback instance
+import axios from "axios";
 import API from "../../utils/api";
 import {
-  FiPlus,
-  FiEdit2,
-  FiTrash2,
-  FiRefreshCw,
-  FiImage,
-  FiChevronUp,
-  FiChevronDown,
-  FiEye,
-  FiEyeOff,
-  FiX,
-  FiMove,
+  FiPlus, FiEdit2, FiTrash2, FiRefreshCw, FiChevronUp,
+  FiChevronDown, FiEye, FiEyeOff, FiX, FiImage,
+  FiAlertTriangle, FiLink, FiTag, FiCheckCircle,
 } from "react-icons/fi";
 
-// ─── Helper: reliable API instance ──────────────────
+/* ─── Reliable API instance ────────────────────────────── */
 const getApiInstance = () => {
   let instance;
-  if (API && typeof API.get === 'function') {
+  if (API && typeof API.get === "function") {
     instance = API;
   } else {
     instance = axios.create({
-      baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000',
-      headers: { 'Content-Type': 'application/json' },
+      baseURL: import.meta.env.VITE_API_URL || "http://localhost:8000",
+      headers: { "Content-Type": "application/json" },
     });
   }
   instance.interceptors.request.use(
     (config) => {
-      const token = localStorage.getItem('accessToken');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
+      const token = localStorage.getItem("accessToken");
+      if (token) config.headers.Authorization = `Bearer ${token}`;
       return config;
     },
     (error) => Promise.reject(error)
   );
   return instance;
 };
-
 const api = getApiInstance();
 
-// ─── Slide Preview Component ──────────────────────────
-const SlidePreview = ({ slide }) => {
+/* ─── Default Form State ───────────────────────────────── */
+const DEFAULT_FORM = {
+  title: "",
+  description: "",
+  image: "",
+  category: "",
+  buttonText: "Read More",
+  alt: "",
+  link: "/news",
+  order: 0,
+  isActive: true,
+};
+
+/* ─── Slide Preview Component ──────────────────────────── */
+const SlidePreview = ({ slide, large = false }) => {
   return (
-    <div className="relative w-full h-32 sm:h-40 bg-[#2b2b30] overflow-hidden rounded-lg">
-      <div className="absolute top-0 right-0 w-full h-full">
+    <div
+      className={`relative w-full overflow-hidden rounded-xl bg-zinc-900 ${
+        large ? "h-44 sm:h-56" : "h-36 sm:h-44"
+      }`}
+    >
+      {slide.image ? (
         <img
           src={slide.image}
-          alt={slide.title}
-          className="w-full h-full object-cover opacity-70"
+          alt={slide.alt || slide.title || "Hero slide preview"}
+          className="h-full w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105"
         />
-        <div className="absolute inset-0 bg-black/20" />
-      </div>
-      <div className="absolute left-2 top-2 p-2 bg-white/95 shadow-lg max-w-[60%] rounded">
-        <p className="uppercase text-[6px] text-gray-500 tracking-wider">{slide.category}</p>
-        <h3 className="text-[8px] sm:text-[10px] font-bold leading-tight line-clamp-1">{slide.title}</h3>
-        <span className="text-[6px] border border-black px-1 py-0.5 inline-block mt-0.5">
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center text-zinc-500">
+          <FiImage size={28} />
+          <span className="mt-1 text-[10px] uppercase tracking-wider">No image</span>
+        </div>
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+
+      {/* Editorial card overlay */}
+      <div className="absolute left-3 top-3 max-w-[65%] rounded-lg bg-white/95 p-2.5 shadow-lg backdrop-blur-sm dark:bg-zinc-900/95">
+        {slide.category && (
+          <p className="truncate text-[8px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
+            {slide.category}
+          </p>
+        )}
+        <h3
+          className={`mt-0.5 truncate font-bold leading-tight text-zinc-900 dark:text-white ${
+            large ? "text-xs sm:text-sm" : "text-[10px] sm:text-xs"
+          }`}
+        >
+          {slide.title || "Slide Title"}
+        </h3>
+        <span className="mt-1.5 inline-block rounded border border-zinc-900 px-1.5 py-0.5 text-[7px] font-semibold uppercase tracking-wide text-zinc-900 dark:border-white dark:text-white">
           {slide.buttonText || "Read More"}
         </span>
       </div>
@@ -65,6 +88,85 @@ const SlidePreview = ({ slide }) => {
   );
 };
 
+/* ─── Skeleton Card ────────────────────────────────────── */
+const SkeletonCard = () => (
+  <div className="overflow-hidden rounded-2xl border border-zinc-100 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="h-40 animate-pulse bg-zinc-200 dark:bg-zinc-800" />
+    <div className="space-y-3 p-4">
+      <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+      <div className="h-3 w-1/2 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+      <div className="mt-4 flex justify-between">
+        <div className="h-6 w-16 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+        <div className="h-6 w-16 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+      </div>
+    </div>
+  </div>
+);
+
+/* ─── Delete Confirmation Modal ────────────────────────── */
+const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, slideTitle, busy }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-modal-title"
+      onClick={onClose}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md animate-[modalIn_.18s_ease-out] rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+      >
+        <div className="flex items-start gap-4">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400">
+            <FiAlertTriangle size={22} />
+          </div>
+          <div className="min-w-0">
+            <h3 id="delete-modal-title" className="text-lg font-bold text-zinc-900 dark:text-white">
+              Delete Hero Slide?
+            </h3>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-zinc-900 dark:text-white">
+                "{slideTitle}"
+              </span>
+              ? This action cannot be undone.
+            </p>
+          </div>
+        </div>
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="rounded-xl border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+          >
+            {busy ? "Deleting..." : "Delete Slide"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ─── Main Component ───────────────────────────────────── */
 const AdminHero = () => {
   const [slides, setSlides] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -72,53 +174,57 @@ const AdminHero = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSlide, setEditingSlide] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
+  const [reordering, setReordering] = useState(false);
 
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    image: "",
-    category: "",
-    buttonText: "Read More",
-    alt: "",
-    link: "/news",
-    order: 0,
-    isActive: true,
-  });
+  const [formData, setFormData] = useState(DEFAULT_FORM);
 
-  // ─── Fetch slides ────────────────────────────────────
-  const fetchSlides = async () => {
+  const modalRef = useRef(null);
+
+  /* ─── Fetch slides ──────────────────────────────────── */
+  const fetchSlides = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get('/api/hero/admin');
+      const res = await api.get("/api/hero/admin");
       setSlides(res.data.data || []);
     } catch (err) {
-      console.error('Fetch error:', err);
-      setError(err.response?.data?.message || 'Failed to fetch slides');
-      toast.error('Error loading slides');
+      console.error("Fetch error:", err);
+      setError(err.response?.data?.message || "Failed to fetch slides");
+      toast.error("Error loading slides");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchSlides();
-  }, []);
+  }, [fetchSlides]);
 
-  // ─── Open modal for create/edit ──────────────────────
+  /* ─── Modal body scroll lock & ESC ──────────────────── */
+  useEffect(() => {
+    const lock = modalOpen || !!deleteTarget;
+    document.body.style.overflow = lock ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [modalOpen, deleteTarget]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const onKey = (e) => {
+      if (e.key === "Escape" && !submitting) closeModal();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [modalOpen, submitting]);
+
+  /* ─── Open modal for create/edit ────────────────────── */
   const openCreateModal = () => {
     setEditingSlide(null);
-    setFormData({
-      title: "",
-      description: "",
-      image: "",
-      category: "",
-      buttonText: "Read More",
-      alt: "",
-      link: "/news",
-      order: slides.length,
-      isActive: true,
-    });
+    setFormData({ ...DEFAULT_FORM, order: slides.length });
     setModalOpen(true);
   };
 
@@ -132,7 +238,7 @@ const AdminHero = () => {
       buttonText: slide.buttonText || "Read More",
       alt: slide.alt || "",
       link: slide.link || "/news",
-      order: slide.order || 0,
+      order: slide.order ?? 0,
       isActive: slide.isActive !== undefined ? slide.isActive : true,
     });
     setModalOpen(true);
@@ -141,364 +247,498 @@ const AdminHero = () => {
   const closeModal = () => {
     setModalOpen(false);
     setEditingSlide(null);
-    setFormData({
-      title: "",
-      description: "",
-      image: "",
-      category: "",
-      buttonText: "Read More",
-      alt: "",
-      link: "/news",
-      order: 0,
-      isActive: true,
-    });
+    setFormData(DEFAULT_FORM);
   };
 
-  // ─── Handle form changes ─────────────────────────────
+  /* ─── Form changes ──────────────────────────────────── */
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value,
+      [name]: type === "checkbox" ? checked : value,
     }));
   };
 
-  // ─── Submit form ──────────────────────────────────────
+  /* ─── Submit ────────────────────────────────────────── */
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     try {
       const payload = { ...formData };
 
-      if (!payload.title || !payload.image) {
-        toast.error('Title and image are required');
+      if (!payload.title.trim() || !payload.image.trim()) {
+        toast.error("Title and image are required");
         setSubmitting(false);
         return;
       }
 
-      let res;
       if (editingSlide) {
-        res = await api.put(`/api/hero/${editingSlide._id}`, payload);
-        toast.success('Slide updated successfully');
-        setSlides(slides.map(s => s._id === editingSlide._id ? res.data.data : s));
+        const res = await api.put(`/api/hero/${editingSlide._id}`, payload);
+        toast.success("Slide updated successfully");
+        setSlides((prev) =>
+          prev.map((s) => (s._id === editingSlide._id ? res.data.data : s))
+        );
       } else {
-        res = await api.post('/api/hero', payload);
-        toast.success('Slide created successfully');
-        setSlides([...slides, res.data.data]);
+        const res = await api.post("/api/hero", payload);
+        toast.success("Slide created successfully");
+        setSlides((prev) => [...prev, res.data.data]);
       }
       closeModal();
       fetchSlides();
     } catch (err) {
-      console.error('Submit error:', err);
-      toast.error(err.response?.data?.message || 'Operation failed');
+      console.error("Submit error:", err);
+      toast.error(err.response?.data?.message || "Operation failed");
     } finally {
       setSubmitting(false);
     }
   };
 
-  // ─── Delete slide ─────────────────────────────────────
-  const handleDelete = async (slideId) => {
-    if (!window.confirm('Are you sure you want to delete this slide?')) return;
+  /* ─── Delete ────────────────────────────────────────── */
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.delete(`/api/hero/${slideId}`);
-      toast.success('Slide deleted');
-      setSlides(slides.filter(s => s._id !== slideId));
-      fetchSlides();
+      await api.delete(`/api/hero/${deleteTarget._id}`);
+      toast.success("Slide deleted");
+      setSlides((prev) => prev.filter((s) => s._id !== deleteTarget._id));
+      setDeleteTarget(null);
     } catch (err) {
-      toast.error('Failed to delete slide');
+      toast.error("Failed to delete slide");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  // ─── Toggle active status ────────────────────────────
+  /* ─── Toggle active ─────────────────────────────────── */
   const toggleActive = async (slide) => {
+    setTogglingId(slide._id);
     try {
       const res = await api.patch(`/api/hero/${slide._id}`, {
         isActive: !slide.isActive,
       });
-      setSlides(slides.map(s => s._id === slide._id ? res.data.data : s));
-      toast.success(slide.isActive ? 'Slide hidden' : 'Slide published');
+      setSlides((prev) =>
+        prev.map((s) => (s._id === slide._id ? res.data.data : s))
+      );
+      toast.success(slide.isActive ? "Slide hidden" : "Slide published");
     } catch (err) {
-      toast.error('Failed to update status');
+      toast.error("Failed to update status");
+    } finally {
+      setTogglingId(null);
     }
   };
 
-  // ─── Move slide up/down (reorder) ────────────────────
+  /* ─── Reorder ───────────────────────────────────────── */
   const moveSlide = async (index, direction) => {
-    const newIndex = direction === 'up' ? index - 1 : index + 1;
-    if (newIndex < 0 || newIndex >= slides.length) return;
+    const newIndex = direction === "up" ? index - 1 : index + 1;
+    if (newIndex < 0 || newIndex >= slides.length || reordering) return;
 
     const newSlides = [...slides];
-    const temp = newSlides[index];
-    newSlides[index] = newSlides[newIndex];
-    newSlides[newIndex] = temp;
+    [newSlides[index], newSlides[newIndex]] = [newSlides[newIndex], newSlides[index]];
 
-    // Update order values
     const orderMap = newSlides.map((slide, idx) => ({
       id: slide._id,
       order: idx,
     }));
 
+    setReordering(true);
+    setSlides(newSlides);
     try {
-      await api.post('/api/hero/reorder', { orderMap });
-      setSlides(newSlides);
-      toast.success('Order updated');
+      await api.post("/api/hero/reorder", { orderMap });
+      toast.success("Order updated");
     } catch (err) {
-      toast.error('Failed to reorder');
+      toast.error("Failed to reorder");
       fetchSlides();
+    } finally {
+      setReordering(false);
     }
   };
 
-  // ─── Render ───────────────────────────────────────────
+  /* ─── Render ────────────────────────────────────────── */
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-      {/* ─── Header ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
+    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      {/* Header */}
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-bold">Hero Slides</h1>
-          <p className="text-gray-500 text-sm mt-1">Manage your homepage hero carousel</p>
+          <h1 className="text-2xl font-black tracking-tight text-zinc-900 dark:text-white sm:text-3xl lg:text-4xl">
+            Hero Slides
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+            Manage your homepage hero carousel
+          </p>
         </div>
-        <button
-          onClick={openCreateModal}
-          className="bg-black text-white px-5 py-2.5 rounded-lg hover:bg-gray-800 transition flex items-center gap-2 text-sm font-semibold"
-        >
-          <FiPlus size={18} /> New Slide
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={fetchSlides}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            <FiRefreshCw size={16} className={loading ? "animate-spin" : ""} />
+            Refresh
+          </button>
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 rounded-xl bg-black px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-zinc-800 active:scale-[0.98] dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+          >
+            <FiPlus size={18} /> New Slide
+          </button>
+        </div>
       </div>
 
-      {/* ─── Refresh ─── */}
-      <div className="flex justify-end mb-4">
-        <button
-          onClick={fetchSlides}
-          className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition flex items-center gap-2 text-sm"
-        >
-          <FiRefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Refresh
-        </button>
-      </div>
-
-      {/* ─── Slides Grid ─── */}
+      {/* Slides Grid */}
       {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-black border-t-transparent" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
+          {[...Array(3)].map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
         </div>
       ) : error ? (
-        <div className="text-center py-12 text-red-500">{error}</div>
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/50 dark:bg-red-900/20">
+          <p className="text-sm font-medium text-red-600 dark:text-red-400">{error}</p>
+          <button
+            onClick={fetchSlides}
+            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
+          >
+            <FiRefreshCw size={14} /> Try again
+          </button>
+        </div>
       ) : slides.length === 0 ? (
-        <div className="text-center py-12 bg-gray-50 rounded-lg border border-gray-200">
-          <p className="text-gray-500">No slides found. Create your first hero slide!</p>
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/50 px-6 py-16 text-center dark:border-zinc-700 dark:bg-zinc-900/50">
+          <div className="grid h-14 w-14 place-items-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+            <FiImage size={24} />
+          </div>
+          <h3 className="mt-4 text-lg font-bold text-zinc-900 dark:text-white">
+            No slides yet
+          </h3>
+          <p className="mt-1 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">
+            Create your first hero slide to showcase featured stories on your homepage.
+          </p>
+          <button
+            onClick={openCreateModal}
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+          >
+            <FiPlus size={16} /> Create First Slide
+          </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           {slides.map((slide, index) => (
-            <div
+            <article
               key={slide._id}
-              className="bg-white rounded-lg shadow-md hover:shadow-xl transition border border-gray-100 overflow-hidden flex flex-col"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
             >
               <div className="relative">
                 <SlidePreview slide={slide} />
-                <span className="absolute top-2 right-2 px-2 py-0.5 rounded text-xs font-semibold bg-white/90 backdrop-blur-sm">
+                <span className="absolute right-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
                   #{index + 1}
                 </span>
               </div>
 
-              <div className="p-4 flex-1 flex flex-col">
+              <div className="flex flex-1 flex-col p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-bold text-sm line-clamp-1 flex-1">{slide.title}</h3>
+                  <h3 className="line-clamp-1 flex-1 text-sm font-bold text-zinc-900 dark:text-white sm:text-base">
+                    {slide.title}
+                  </h3>
                   <button
                     onClick={() => toggleActive(slide)}
-                    className={`p-1 rounded ${slide.isActive ? 'text-green-600 bg-green-50' : 'text-gray-400 bg-gray-100'}`}
-                    title={slide.isActive ? 'Published' : 'Hidden'}
+                    disabled={togglingId === slide._id}
+                    aria-label={slide.isActive ? "Hide slide" : "Publish slide"}
+                    title={slide.isActive ? "Published — click to hide" : "Hidden — click to publish"}
+                    className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-colors ${
+                      slide.isActive
+                        ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-400"
+                        : "bg-zinc-100 text-zinc-400 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-500"
+                    }`}
                   >
-                    {slide.isActive ? <FiEye size={16} /> : <FiEyeOff size={16} />}
+                    {togglingId === slide._id ? (
+                      <FiRefreshCw size={14} className="animate-spin" />
+                    ) : slide.isActive ? (
+                      <FiEye size={15} />
+                    ) : (
+                      <FiEyeOff size={15} />
+                    )}
                   </button>
                 </div>
-                <p className="text-gray-500 text-xs">{slide.category || 'Uncategorized'}</p>
-                <div className="mt-2 flex items-center justify-between text-xs text-gray-400">
-                  <span className="truncate max-w-[60%]">{slide.buttonText}</span>
-                  <span>{new Date(slide.createdAt).toLocaleDateString()}</span>
+
+                <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                  {slide.category || "Uncategorized"}
+                </p>
+
+                <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500">
+                  <span className="truncate max-w-[60%]">
+                    {slide.buttonText || "Read More"}
+                  </span>
+                  <span>
+                    {slide.createdAt
+                      ? new Date(slide.createdAt).toLocaleDateString()
+                      : "—"}
+                  </span>
                 </div>
 
                 {/* Actions */}
-                <div className="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between">
-                  <div className="flex gap-1">
+                <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                  <div className="flex items-center gap-1">
                     <button
                       onClick={() => openEditModal(slide)}
-                      className="p-1.5 text-gray-500 hover:text-black transition rounded hover:bg-gray-100"
+                      aria-label="Edit slide"
                       title="Edit"
+                      className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-black dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
                     >
-                      <FiEdit2 size={16} />
+                      <FiEdit2 size={15} />
                     </button>
                     <button
-                      onClick={() => handleDelete(slide._id)}
-                      className="p-1.5 text-gray-500 hover:text-red-600 transition rounded hover:bg-red-50"
+                      onClick={() => setDeleteTarget(slide)}
+                      aria-label="Delete slide"
                       title="Delete"
+                      className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-900/30 dark:hover:text-red-400"
                     >
-                      <FiTrash2 size={16} />
+                      <FiTrash2 size={15} />
                     </button>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex items-center gap-1">
                     <button
-                      onClick={() => moveSlide(index, 'up')}
-                      disabled={index === 0}
-                      className="p-1.5 text-gray-400 hover:text-black disabled:opacity-30 disabled:cursor-not-allowed"
+                      onClick={() => moveSlide(index, "up")}
+                      disabled={index === 0 || reordering}
+                      aria-label="Move slide up"
                       title="Move up"
+                      className="grid h-8 w-8 place-items-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-black disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-zinc-800 dark:hover:text-white"
                     >
                       <FiChevronUp size={16} />
                     </button>
                     <button
-                      onClick={() => moveSlide(index, 'down')}
-                      disabled={index === slides.length - 1}
-                      className="p-1.5 text-gray-400 hover:text-black disabled:opacity-30 disabled:cursor-not-allowed"
+                      onClick={() => moveSlide(index, "down")}
+                      disabled={index === slides.length - 1 || reordering}
+                      aria-label="Move slide down"
                       title="Move down"
+                      className="grid h-8 w-8 place-items-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-black disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-zinc-800 dark:hover:text-white"
                     >
                       <FiChevronDown size={16} />
                     </button>
                   </div>
                 </div>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
 
-      {/* ─── Modal ───────────────────────────────────────── */}
+      {/* ─── Create / Edit Modal ─────────────────────────── */}
       {modalOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[95vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-10">
-              <h2 className="text-xl font-bold">
-                {editingSlide ? 'Edit Slide' : 'Create New Slide'}
-              </h2>
-              <button onClick={closeModal} className="p-1 hover:bg-gray-100 rounded-full transition">
-                <FiX size={24} />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="hero-modal-title"
+          onClick={() => !submitting && closeModal()}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm sm:p-6"
+        >
+          <div
+            ref={modalRef}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[95dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+          >
+            {/* Modal Header */}
+            <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800 sm:px-6">
+              <div>
+                <h2 id="hero-modal-title" className="text-lg font-bold text-zinc-900 dark:text-white sm:text-xl">
+                  {editingSlide ? "Edit Slide" : "Create New Slide"}
+                </h2>
+                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  {editingSlide ? "Update the details of your hero slide." : "Fill in the details for your new hero slide."}
+                </p>
+              </div>
+              <button
+                onClick={closeModal}
+                disabled={submitting}
+                aria-label="Close modal"
+                className="grid h-9 w-9 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-black disabled:opacity-50 dark:hover:bg-zinc-800 dark:hover:text-white"
+              >
+                <FiX size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
-                  <input
-                    type="text"
-                    name="title"
-                    value={formData.title}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent text-sm"
-                    required
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Image URL *</label>
-                  <input
-                    type="url"
-                    name="image"
-                    value={formData.image}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent text-sm"
-                    placeholder="https://images.unsplash.com/..."
-                    required
-                  />
-                  {formData.image && (
-                    <div className="mt-2 w-full h-24 rounded-lg overflow-hidden bg-gray-100">
-                      <img src={formData.image} alt="Preview" className="w-full h-full object-cover" />
+            {/* Modal Body (scrollable) */}
+            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
+              <div className="grid grid-cols-1 gap-5 p-5 sm:p-6 lg:grid-cols-5 lg:gap-6">
+                {/* Live Preview Column */}
+                <div className="lg:col-span-2">
+                  <div className="lg:sticky lg:top-0 space-y-3">
+                    <div>
+                      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Live Preview
+                      </p>
+                      <SlidePreview slide={formData} large />
                     </div>
-                  )}
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
+                      <p className="font-medium text-zinc-700 dark:text-zinc-300">
+                        Pro tip
+                      </p>
+                      <p className="mt-1 leading-relaxed">
+                        Use a high-resolution landscape image (1600×900 or similar) for the best result on the homepage carousel.
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                  <input
-                    type="text"
-                    name="category"
-                    value={formData.category}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent text-sm"
-                    placeholder="News • Featured"
-                  />
-                </div>
+                {/* Form Fields Column */}
+                <div className="space-y-4 lg:col-span-3">
+                  <div>
+                    <label htmlFor="title" className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                      Title <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="title"
+                      type="text"
+                      name="title"
+                      value={formData.title}
+                      onChange={handleChange}
+                      required
+                      placeholder="e.g., World War III: Global Conflict"
+                      className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-white"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Button Text</label>
-                  <input
-                    type="text"
-                    name="buttonText"
-                    value={formData.buttonText}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent text-sm"
-                    placeholder="Read More"
-                  />
-                </div>
+                  <div>
+                    <label htmlFor="image" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                      <FiImage size={14} /> Image URL <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="image"
+                      type="url"
+                      name="image"
+                      value={formData.image}
+                      onChange={handleChange}
+                      required
+                      placeholder="https://images.unsplash.com/..."
+                      className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-white"
+                    />
+                  </div>
 
-                <div className="sm:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                  <textarea
-                    name="description"
-                    value={formData.description}
-                    onChange={handleChange}
-                    rows="3"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent text-sm resize-none"
-                    placeholder="Brief description for the slide..."
-                  />
-                </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="category" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        <FiTag size={14} /> Category
+                      </label>
+                      <input
+                        id="category"
+                        type="text"
+                        name="category"
+                        value={formData.category}
+                        onChange={handleChange}
+                        placeholder="News • Featured"
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-white"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="buttonText" className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        Button Text
+                      </label>
+                      <input
+                        id="buttonText"
+                        type="text"
+                        name="buttonText"
+                        value={formData.buttonText}
+                        onChange={handleChange}
+                        placeholder="Read More"
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-white"
+                      />
+                    </div>
+                  </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Link (slug or URL)</label>
-                  <input
-                    type="text"
-                    name="link"
-                    value={formData.link}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent text-sm"
-                    placeholder="/news/my-post"
-                  />
-                </div>
+                  <div>
+                    <label htmlFor="description" className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                      Description
+                    </label>
+                    <textarea
+                      id="description"
+                      name="description"
+                      value={formData.description}
+                      onChange={handleChange}
+                      rows="3"
+                      placeholder="Brief description for the slide..."
+                      className="w-full resize-none rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-white"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Alt Text</label>
-                  <input
-                    type="text"
-                    name="alt"
-                    value={formData.alt}
-                    onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent text-sm"
-                    placeholder="Image description for accessibility"
-                  />
-                </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="link" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        <FiLink size={14} /> Link
+                      </label>
+                      <input
+                        id="link"
+                        type="text"
+                        name="link"
+                        value={formData.link}
+                        onChange={handleChange}
+                        placeholder="/news/my-post"
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-white"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="alt" className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        Alt Text
+                      </label>
+                      <input
+                        id="alt"
+                        type="text"
+                        name="alt"
+                        value={formData.alt}
+                        onChange={handleChange}
+                        placeholder="Accessibility description"
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-white"
+                      />
+                    </div>
+                  </div>
 
-                <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3 text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-200 dark:hover:bg-zinc-800">
                     <input
                       type="checkbox"
                       name="isActive"
                       checked={formData.isActive}
                       onChange={handleChange}
-                      className="w-4 h-4 rounded border-gray-300 focus:ring-black"
+                      className="h-4 w-4 rounded border-zinc-300 accent-black dark:border-zinc-600"
                     />
-                    Active / Published
+                    <FiCheckCircle size={15} className="text-emerald-600 dark:text-emerald-400" />
+                    Active / Published on homepage
                   </label>
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+              {/* Modal Footer */}
+              <div className="sticky bottom-0 flex justify-end gap-3 border-t border-zinc-200 bg-white/90 px-5 py-4 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:px-6">
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition"
+                  disabled={submitting}
+                  className="rounded-xl border border-zinc-200 px-4 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition disabled:opacity-50 font-semibold"
+                  className="inline-flex items-center gap-2 rounded-xl bg-black px-6 py-2.5 text-sm font-semibold text-white transition-all hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
                 >
-                  {submitting ? 'Saving...' : editingSlide ? 'Update Slide' : 'Create Slide'}
+                  {submitting && <FiRefreshCw size={14} className="animate-spin" />}
+                  {submitting
+                    ? "Saving..."
+                    : editingSlide
+                    ? "Update Slide"
+                    : "Create Slide"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* ─── Delete Confirmation Modal ───────────────────── */}
+      <DeleteConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        slideTitle={deleteTarget?.title || ""}
+        busy={deleting}
+      />
     </div>
   );
 };
