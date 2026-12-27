@@ -7,10 +7,11 @@ import {
 } from "lucide-react";
 import { getData } from "@/context/userContext";
 
-const NAVBAR_HEIGHT = 64;
+// ✅ Navbar is hidden on /admin/* routes, so no top offset is needed
+const NAVBAR_HEIGHT = 0;
 
 const menuItems = [
-  { title: "Users",             icon: Users,                      path: "/admin/dashboard" },
+  { title: "Users",             icon: Users,                     path: "/admin/dashboard" },
   { title: "Create Posts",      icon: MousePointerSquareDashed,  path: "/admin/create-posts" },
   { title: "Hero Slides",       icon: Sliders,                   path: "/admin/admin-hero" },
   { title: "Messages",          icon: MessagesSquare,            path: "/admin/admin-messages" },
@@ -223,7 +224,6 @@ const AdminSidebar = () => {
 };
 
 export default AdminSidebar;
-
 
 
 
