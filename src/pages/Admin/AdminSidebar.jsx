@@ -1,13 +1,12 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, Link } from "react-router-dom";
 import {
   LogOut, ChevronLeft, ChevronRight, Feather, Users,
   MousePointerSquareDashed, Sliders, MessagesSquare, AlignEndVertical,
-  Globe, Music, DollarSign, X, Menu,
+  Globe, Music, DollarSign, X, Menu, Home,
 } from "lucide-react";
 import { getData } from "@/context/userContext";
 
-// ✅ Navbar is hidden on /admin/* routes, so no top offset is needed
 const NAVBAR_HEIGHT = 0;
 
 const menuItems = [
@@ -64,6 +63,7 @@ const AdminSidebar = () => {
 
   /* ── Sidebar width ──────────────────────────────────── */
   const width = isMobile ? 280 : collapsed ? 84 : 280;
+  const isCollapsedDesktop = collapsed && !isMobile;
 
   return (
     <>
@@ -161,17 +161,16 @@ const AdminSidebar = () => {
               className={({ isActive }) => `
                 group relative flex items-center gap-3 rounded-xl px-3.5 py-3
                 text-sm font-medium transition-all duration-200
-                ${collapsed && !isMobile ? "justify-center" : ""}
+                ${isCollapsedDesktop ? "justify-center" : ""}
                 ${isActive
                   ? "bg-gray-900 text-white shadow-sm"
                   : "text-gray-600 hover:bg-gray-100 hover:text-black"}
               `}
             >
               <Icon size={20} className="shrink-0" />
-              {(!collapsed || isMobile) && <span className="truncate">{title}</span>}
+              {!isCollapsedDesktop && <span className="truncate">{title}</span>}
 
-              {/* Tooltip when collapsed (desktop only) */}
-              {collapsed && !isMobile && (
+              {isCollapsedDesktop && (
                 <span
                   role="tooltip"
                   className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap
@@ -184,22 +183,76 @@ const AdminSidebar = () => {
               )}
             </NavLink>
           ))}
+
+          {/* Divider */}
+          <div className="my-2 border-t border-gray-100" />
+
+          {/* Go to Home Page */}
+          <Link
+            to="/"
+            onClick={closeMobile}
+            className={`
+              group relative flex items-center gap-3 rounded-xl px-3.5 py-3
+              text-sm font-medium text-gray-600 transition-all duration-200
+              hover:bg-gray-100 hover:text-black
+              ${isCollapsedDesktop ? "justify-center" : ""}
+            `}
+          >
+            <Home size={20} className="shrink-0" />
+            {!isCollapsedDesktop && <span className="truncate">Go to Home</span>}
+
+            {isCollapsedDesktop && (
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap
+                           rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-medium text-white
+                           opacity-0 shadow-lg transition-opacity duration-200
+                           group-hover:opacity-100 group-focus-visible:opacity-100"
+              >
+                Go to Home
+              </span>
+            )}
+          </Link>
         </nav>
 
-        {/* Footer / Logout */}
-        <div className="border-t border-gray-200 p-3">
+        {/* Footer / Actions */}
+        <div className="space-y-1 border-t border-gray-200 p-3">
+          {/* Quick Home button in footer */}
+          <Link
+            to="/"
+            onClick={closeMobile}
+            className={`
+              group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-3
+              text-sm font-medium text-gray-600 transition-all duration-200
+              hover:bg-gray-100 hover:text-black
+              ${isCollapsedDesktop ? "justify-center" : ""}
+            `}
+          >
+            <Home size={20} className="shrink-0" />
+            {!isCollapsedDesktop && <span>Back to Home</span>}
+            {isCollapsedDesktop && (
+              <span className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap
+                               rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-medium text-white
+                               opacity-0 shadow-lg transition-opacity duration-200
+                               group-hover:opacity-100">
+                Back to Home
+              </span>
+            )}
+          </Link>
+
+          {/* Logout */}
           <button
             onClick={logoutHandler}
             className={`
               group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-3
               text-sm font-medium text-red-600 transition-all duration-200
               hover:bg-red-50 hover:text-red-700
-              ${collapsed && !isMobile ? "justify-center" : ""}
+              ${isCollapsedDesktop ? "justify-center" : ""}
             `}
           >
             <LogOut size={20} className="shrink-0" />
-            {(!collapsed || isMobile) && <span>Logout</span>}
-            {collapsed && !isMobile && (
+            {!isCollapsedDesktop && <span>Logout</span>}
+            {isCollapsedDesktop && (
               <span className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap
                                rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-medium text-white
                                opacity-0 shadow-lg transition-opacity duration-200
