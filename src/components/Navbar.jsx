@@ -545,9 +545,9 @@ const Navbar = () => {
           </div>
         </div>
 
-        {/* ─── Desktop primary nav (lg+) ───────────────── */}
+        {/* ─── Desktop primary nav (lg+) — underline active state ── */}
         <nav aria-label="Primary" className="relative hidden lg:block">
-          <ul className="flex items-center justify-center gap-0.5 pb-2">
+          <ul className="flex items-center justify-center gap-1 pb-2">
             {navItems.map((item) => {
               const active = isLinkActive(item.link);
               return (
@@ -555,13 +555,17 @@ const Navbar = () => {
                   <Link
                     to={item.link}
                     aria-current={active ? "page" : undefined}
-                    className={`relative rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider
+                    className={`group relative px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider
                                 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
-                                ${active
-                                  ? "bg-black text-white"
-                                  : "text-gray-600 hover:bg-gray-100 hover:text-black"}`}
+                                ${active ? "text-black" : "text-gray-600 hover:text-black"}`}
                   >
                     {item.label}
+                    {/* Active underline */}
+                    <span
+                      className={`absolute bottom-0 left-3.5 right-3.5 h-[2px] rounded-full transition-all duration-300 ${
+                        active ? "bg-black scale-x-100" : "bg-transparent scale-x-0 group-hover:bg-gray-300 group-hover:scale-x-100"
+                      }`}
+                    />
                   </Link>
                 </li>
               );
@@ -572,17 +576,20 @@ const Navbar = () => {
                 onClick={() => setDesktopCatOpen((v) => !v)}
                 aria-expanded={desktopCatOpen}
                 aria-haspopup="true"
-                className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-semibold
+                className={`group relative inline-flex items-center gap-1 px-3.5 py-1.5 text-[11px] font-semibold
                             uppercase tracking-wider transition-colors focus:outline-none
                             focus-visible:ring-2 focus-visible:ring-red-500
-                            ${desktopCatOpen
-                              ? "bg-gray-100 text-black"
-                              : "text-gray-600 hover:bg-gray-100 hover:text-black"}`}
+                            ${desktopCatOpen ? "text-black" : "text-gray-600 hover:text-black"}`}
               >
                 Categories
                 <FiChevronDown
                   size={13}
                   className={`transition-transform duration-300 ${desktopCatOpen ? "rotate-180" : ""}`}
+                />
+                <span
+                  className={`absolute bottom-0 left-3.5 right-3.5 h-[2px] rounded-full transition-all duration-300 ${
+                    desktopCatOpen ? "bg-black scale-x-100" : "bg-transparent scale-x-0 group-hover:bg-gray-300 group-hover:scale-x-100"
+                  }`}
                 />
               </button>
 
@@ -976,7 +983,6 @@ const Navbar = () => {
 };
 
 export default Navbar;
-
 
 
 
