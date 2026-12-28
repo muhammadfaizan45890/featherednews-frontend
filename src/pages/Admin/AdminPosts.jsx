@@ -23,7 +23,7 @@ import {
   FiMaximize2, FiMinimize2, FiFilter, FiAlertTriangle,
   FiAlignLeft, FiAlignCenter, FiAlignRight, FiAlignJustify,
   FiCornerDownRight, FiCode, FiMinus, FiRotateCcw, FiRotateCw,
-  FiSlash as FiStrikethrough, FiCheckCircle, FiEye,
+  FiSlash as FiStrikethrough, FiCheckCircle, FiEye, FiUpload,
 } from 'react-icons/fi';
 
 /* ───────────────────────────────────────────────────────
@@ -36,9 +36,9 @@ const getApiInstance = () => {
   } else {
     instance = axios.create({
       baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000',
-      headers: { 'Content-Type': 'application/json' },
     });
   }
+
   instance.interceptors.request.use(
     (config) => {
       const token = localStorage.getItem('accessToken');
@@ -47,6 +47,22 @@ const getApiInstance = () => {
     },
     (error) => Promise.reject(error)
   );
+
+  instance.interceptors.response.use(
+    (res) => res,
+    (error) => {
+      if (error.response?.status === 401) {
+        console.warn(
+          '401 Unauthorized:',
+          error.response?.data?.message || error.message,
+          '— token present:',
+          !!localStorage.getItem('accessToken')
+        );
+      }
+      return Promise.reject(error);
+    }
+  );
+
   return instance;
 };
 const api = getApiInstance();
@@ -60,7 +76,9 @@ const EMPTY_FORM = {
 };
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
-const URL_REGEX = /^https?:\/\/.+\..+/i;
+const MAX_IMAGES = 10;
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 /* ───────────────────────────────────────────────────────
    Sanitization & helpers
@@ -111,9 +129,6 @@ const validatePostForm = (formData) => {
 
   if (!formData.images || formData.images.length === 0) {
     errors.images = 'At least one image is required.';
-  } else {
-    const badUrl = formData.images.find((url) => !URL_REGEX.test(url));
-    if (badUrl) errors.images = `Invalid image URL: ${badUrl}`;
   }
   return errors;
 };
@@ -487,64 +502,125 @@ const SearchFilterBar = ({
   </div>
 );
 
-const ImageUrlList = ({ images, onRemove }) => {
+/* ───────────────────────────────────────────────────────
+   Image upload input
+   ─────────────────────────────────────────────────────── */
+const ImageUploadList = ({ images, onRemove }) => {
+  const fileUrlsRef = useRef(new Map());
+
+  useEffect(() => {
+    const map = fileUrlsRef.current;
+    for (const item of images) {
+      if (item instanceof File && !map.has(item)) {
+        map.set(item, URL.createObjectURL(item));
+      }
+    }
+  }, [images]);
+
+  useEffect(() => {
+    const map = fileUrlsRef.current;
+    return () => {
+      for (const url of map.values()) {
+        URL.revokeObjectURL(url);
+      }
+      map.clear();
+    };
+  }, []);
+
   if (!images.length) return null;
   return (
     <div className="mt-3 flex flex-wrap gap-2">
-      {images.map((url, idx) => (
-        <div key={idx} className="group relative">
-          <img src={url} alt="" className="h-16 w-16 rounded-lg border border-zinc-200 object-cover dark:border-zinc-700 sm:h-20 sm:w-20" />
-          <button
-            type="button"
-            onClick={() => onRemove(idx)}
-            aria-label="Remove image"
-            className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red-500 text-xs text-white shadow transition-transform hover:scale-110 hover:bg-red-600"
-          >
-            ×
-          </button>
-        </div>
-      ))}
+      {images.map((item, idx) => {
+        const isFile = item instanceof File;
+        const previewUrl = isFile
+          ? fileUrlsRef.current.get(item) || URL.createObjectURL(item)
+          : item;
+        return (
+          <div key={isFile ? `${item.name}-${item.size}-${idx}` : `${item}-${idx}`} className="group relative">
+            <img src={previewUrl} alt="" className="h-16 w-16 rounded-lg border border-zinc-200 object-cover dark:border-zinc-700 sm:h-20 sm:w-20" />
+            <button
+              type="button"
+              onClick={() => onRemove(idx)}
+              aria-label="Remove image"
+              className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red-500 text-xs text-white shadow transition-transform hover:scale-110 hover:bg-red-600"
+            >
+              ×
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 };
 
-const ImageUrlInput = ({ imageInput, setImageInput, images, onAdd, onRemove, error }) => (
-  <div>
-    <label className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-      Images (URLs) <span className="text-red-500">*</span>
-    </label>
-    <div className="flex flex-col gap-2 sm:flex-row">
+const ImageUploadInput = ({ images, onAddFiles, onRemove, error }) => {
+  const inputRef = useRef(null);
+
+  const handleFiles = (fileList) => {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+
+    const valid = [];
+    for (const file of files) {
+      if (!ACCEPTED_TYPES.includes(file.type)) {
+        toast.error(`${file.name}: unsupported file type`);
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error(`${file.name}: exceeds 5MB limit`);
+        continue;
+      }
+      valid.push(file);
+    }
+    if (valid.length) onAddFiles(valid);
+    if (inputRef.current) inputRef.current.value = '';
+  };
+
+  const remaining = MAX_IMAGES - images.length;
+
+  return (
+    <div>
+      <label className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        Images <span className="text-red-500">*</span>
+      </label>
+
       <input
-        type="url"
-        value={imageInput}
-        onChange={(e) => setImageInput(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            onAdd();
-          }
-        }}
-        placeholder="Enter image URL"
-        className={`flex-1 rounded-xl border px-3.5 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-black/10 dark:bg-zinc-800 dark:text-white ${
-          error ? 'border-red-400' : 'border-zinc-300 dark:border-zinc-700'
-        }`}
+        ref={inputRef}
+        type="file"
+        accept={ACCEPTED_TYPES.join(',')}
+        multiple
+        onChange={(e) => handleFiles(e.target.files)}
+        className="hidden"
       />
+
       <button
         type="button"
-        onClick={onAdd}
-        disabled={images.length >= 10}
-        className="shrink-0 rounded-xl bg-zinc-100 px-4 py-2.5 text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+        onClick={() => inputRef.current?.click()}
+        disabled={remaining <= 0}
+        className={`flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-sm transition-colors disabled:opacity-50 ${
+          error
+            ? 'border-red-400 bg-red-50/30 dark:bg-red-900/10'
+            : 'border-zinc-300 bg-zinc-50/50 hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800/40 dark:hover:border-zinc-600 dark:hover:bg-zinc-800'
+        }`}
       >
-        Add
+        <FiUpload size={18} className="text-zinc-400" />
+        <span className="font-medium text-zinc-700 dark:text-zinc-300">
+          Click to upload images
+        </span>
+        <span className="text-xs text-zinc-400">
+          JPG, PNG, WebP, GIF · max 5MB each · up to {MAX_IMAGES} images
+        </span>
       </button>
+
+      <ImageUploadList images={images} onRemove={onRemove} />
+
+      <div className="mt-1.5 flex items-center justify-between">
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">{images.length} / {MAX_IMAGES} images</p>
+        {error && <p className="text-xs text-red-500">{error}</p>}
+      </div>
     </div>
-    <ImageUrlList images={images} onRemove={onRemove} />
-    <div className="mt-1.5 flex items-center justify-between">
-      <p className="text-xs text-zinc-500 dark:text-zinc-400">{images.length} / 10 images</p>
-      {error && <p className="text-xs text-red-500">{error}</p>}
-    </div>
-  </div>
-);
+  );
+};
 
 const PublishToggle = ({ isPublished, onToggle }) => (
   <div className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-800/40">
@@ -601,9 +677,6 @@ const DescriptionEditor = ({ editor, stats, onSetLink, onAddImage, error }) => {
   );
 };
 
-/* ───────────────────────────────────────────────────────
-   Delete confirmation modal
-   ─────────────────────────────────────────────────────── */
 const DeleteConfirmModal = ({ post, onCancel, onConfirm, deleting }) => {
   useEffect(() => {
     if (!post) return;
@@ -666,19 +739,16 @@ const DeleteConfirmModal = ({ post, onCancel, onConfirm, deleting }) => {
   );
 };
 
-/* ───────────────────────────────────────────────────────
-   Post Form Modal (responsive bottom-sheet on mobile)
-   ─────────────────────────────────────────────────────── */
 const PostFormModal = ({
-  editingPost, formData, setFormData, imageInput, setImageInput,
+  editingPost, formData, setFormData,
   editor, stats, submitting, formErrors, isFullscreen,
   onToggleFullscreen, onRequestClose, onSubmit, onSetLink, onAddImage,
 }) => {
-  const handleImageAdd = () => {
-    if (imageInput.trim() && formData.images.length < 10) {
-      setFormData((prev) => ({ ...prev, images: [...prev.images, imageInput.trim()] }));
-      setImageInput('');
-    }
+  const handleAddFiles = (files) => {
+    setFormData((prev) => ({
+      ...prev,
+      images: [...prev.images, ...files].slice(0, MAX_IMAGES),
+    }));
   };
   const handleImageRemove = (index) => {
     setFormData((prev) => ({ ...prev, images: prev.images.filter((_, i) => i !== index) }));
@@ -701,7 +771,6 @@ const PostFormModal = ({
             : 'h-[94dvh] w-full rounded-t-2xl sm:h-auto sm:max-h-[94dvh] sm:max-w-5xl sm:rounded-2xl'
         }`}
       >
-        {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800 sm:px-6">
           <div>
             <h2 className="text-lg font-bold text-zinc-900 dark:text-white sm:text-xl">
@@ -730,10 +799,8 @@ const PostFormModal = ({
           </div>
         </div>
 
-        {/* Scrollable body */}
         <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className="grid grid-cols-1 gap-5 p-5 sm:p-6 lg:grid-cols-3 lg:gap-6">
-            {/* Left / Metadata Column */}
             <div className="space-y-4 lg:col-span-1">
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
@@ -771,11 +838,9 @@ const PostFormModal = ({
                 {formErrors.category && <p className="mt-1 text-xs text-red-500">{formErrors.category}</p>}
               </div>
 
-              <ImageUrlInput
-                imageInput={imageInput}
-                setImageInput={setImageInput}
+              <ImageUploadInput
                 images={formData.images}
-                onAdd={handleImageAdd}
+                onAddFiles={handleAddFiles}
                 onRemove={handleImageRemove}
                 error={formErrors.images}
               />
@@ -786,7 +851,6 @@ const PostFormModal = ({
               />
             </div>
 
-            {/* Right / Editor Column */}
             <div className="lg:col-span-2">
               {editor && !editor.isDestroyed ? (
                 <DescriptionEditor
@@ -804,7 +868,6 @@ const PostFormModal = ({
             </div>
           </div>
 
-          {/* Sticky Footer */}
           <div className="sticky bottom-0 flex shrink-0 flex-col-reverse gap-2 border-t border-zinc-200 bg-white/95 px-5 py-4 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 sm:flex-row sm:justify-end sm:gap-3 sm:px-6">
             <button
               type="button"
@@ -829,9 +892,6 @@ const PostFormModal = ({
   );
 };
 
-/* ───────────────────────────────────────────────────────
-   Main component
-   ─────────────────────────────────────────────────────── */
 const AdminPosts = () => {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -856,7 +916,6 @@ const AdminPosts = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPost, setEditingPost] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
-  const [imageInput, setImageInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState({});
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -868,10 +927,17 @@ const AdminPosts = () => {
   const initialFormRef = useRef(EMPTY_FORM);
   const abortControllerRef = useRef(null);
 
-  /* ─── Editor ─────────────────────────────────────────── */
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ heading: false }),
+      StarterKit.configure({
+        heading: false,
+        link: false,
+        underline: false,
+        blockquote: false,
+        codeBlock: false,
+        horizontalRule: false,
+        strike: false,
+      }),
       Underline,
       LinkExtension.configure({ openOnClick: false }),
       ImageExtension,
@@ -923,25 +989,21 @@ const AdminPosts = () => {
     if (currentContent !== newContent) editor.commands.setContent(newContent);
   }, [formData.description, editor]);
 
-  /* ─── Lock body scroll when modals open ──────────────── */
   useEffect(() => {
     const lock = modalOpen || !!postToDelete;
     document.body.style.overflow = lock ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
   }, [modalOpen, postToDelete]);
 
-  /* ─── Persist view mode ──────────────────────────────── */
   useEffect(() => {
     try { localStorage.setItem('adminPostsViewMode', viewMode); } catch { /* ignore */ }
   }, [viewMode]);
 
-  /* ─── Debounced search ───────────────────────────────── */
   useEffect(() => {
     const t = setTimeout(() => { setSearch(searchInput.trim()); setPage(1); }, 400);
     return () => clearTimeout(t);
   }, [searchInput]);
 
-  /* ─── Fetch ──────────────────────────────────────────── */
   const fetchPosts = useCallback(async () => {
     if (abortControllerRef.current) abortControllerRef.current.abort();
     const controller = new AbortController();
@@ -980,7 +1042,6 @@ const AdminPosts = () => {
     return () => { if (abortControllerRef.current) abortControllerRef.current.abort(); };
   }, [fetchPosts]);
 
-  /* ─── Filters ────────────────────────────────────────── */
   const handleCategoryChange = useCallback((val) => { setCategory(val); setPage(1); }, []);
   const handlePageSizeChange = useCallback((val) => { setPageSize(val); setPage(1); }, []);
   const hasActiveFilters = search !== '' || category !== 'All';
@@ -994,27 +1055,26 @@ const AdminPosts = () => {
       ? `Showing ${posts.length} of ${pagination.total} post${pagination.total === 1 ? '' : 's'}`
       : `Showing ${posts.length} post${posts.length === 1 ? '' : 's'}`;
 
-  /* ─── Modal open/close ───────────────────────────────── */
   const openCreateModal = useCallback(() => {
     setEditingPost(null); setFormData(EMPTY_FORM); initialFormRef.current = EMPTY_FORM;
-    setImageInput(''); setFormErrors({}); setIsFullscreen(false); setModalOpen(true);
+    setFormErrors({}); setIsFullscreen(false); setModalOpen(true);
   }, []);
 
   const openEditModal = useCallback((post) => {
     const initial = {
-      title: post.title,
-      category: post.category,
-      images: post.images || [],
+      title: post.title || '',
+      category: post.category || '',
+      images: Array.isArray(post.images) ? post.images : [],
       description: post.description || '',
       isPublished: post.isPublished !== undefined ? post.isPublished : true,
     };
     setEditingPost(post); setFormData(initial); initialFormRef.current = initial;
-    setImageInput(''); setFormErrors({}); setIsFullscreen(false); setModalOpen(true);
+    setFormErrors({}); setIsFullscreen(false); setModalOpen(true);
   }, []);
 
   const closeModal = useCallback(() => {
     setModalOpen(false); setEditingPost(null); setFormData(EMPTY_FORM);
-    setImageInput(''); setFormErrors({}); setIsFullscreen(false);
+    setFormErrors({}); setIsFullscreen(false);
     if (editor && !editor.isDestroyed) editor.commands.setContent('');
   }, [editor]);
 
@@ -1031,7 +1091,7 @@ const AdminPosts = () => {
     closeModal();
   }, [hasUnsavedChanges, closeModal]);
 
-  /* ─── Submit ─────────────────────────────────────────── */
+  /* ─── Submit (FormData + Cloudinary) ─────────────────── */
   const handleSubmit = async (e) => {
     e.preventDefault();
     const errors = validatePostForm(formData);
@@ -1040,20 +1100,40 @@ const AdminPosts = () => {
       toast.error('Please fix the highlighted fields.');
       return;
     }
+
+    const token = localStorage.getItem('accessToken');
+    if (!token) {
+      toast.error('You are not logged in. Please log in again.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const payload = {
-        ...formData,
-        title: formData.title.trim(),
-        category: formData.category.trim(),
-      };
+      const fd = new FormData();
+      fd.append('title', formData.title.trim());
+      fd.append('category', formData.category.trim());
+      fd.append('description', formData.description);
+      fd.append('isPublished', String(formData.isPublished));
+
+      // Append images: files as files, URLs as URLs
+      for (const item of formData.images) {
+        if (item instanceof File) {
+          fd.append('images', item);
+        } else if (typeof item === 'string') {
+          fd.append('images', item);
+        }
+      }
+
+      // Explicitly remove Content-Type so browser sets multipart boundary
+      const config = { headers: { 'Content-Type': 'multipart/form-data' } };
+
       let res;
       if (editingPost) {
-        res = await api.patch(`/api/posts/${editingPost._id}`, payload);
+        res = await api.patch(`/api/posts/${editingPost._id}`, fd, config);
         toast.success('Post updated successfully');
         setPosts((prev) => prev.map((p) => (p._id === editingPost._id ? res.data.data : p)));
       } else {
-        res = await api.post('/api/posts', payload);
+        res = await api.post('/api/posts', fd, config);
         toast.success('Post created successfully');
         setPosts((prev) => [res.data.data, ...prev]);
       }
@@ -1061,13 +1141,17 @@ const AdminPosts = () => {
       fetchPosts();
     } catch (err) {
       console.error('Submit error:', err);
-      toast.error(err.response?.data?.message || err.response?.data?.error || 'Operation failed');
+      const status = err.response?.status;
+      const message =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        (status === 401 ? 'Session expired — please log in again.' : 'Operation failed');
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
   };
 
-  /* ─── Delete ─────────────────────────────────────────── */
   const requestDelete = useCallback((post) => setPostToDelete(post), []);
   const confirmDelete = async () => {
     if (!postToDelete) return;
@@ -1086,7 +1170,6 @@ const AdminPosts = () => {
     }
   };
 
-  /* ─── Editor helpers ─────────────────────────────────── */
   const setLink = () => {
     if (!editor || editor.isDestroyed) return;
     const url = window.prompt('Enter the URL:');
@@ -1101,10 +1184,8 @@ const AdminPosts = () => {
   const contentStats = useMemo(() => getContentStats(formData.description), [formData.description]);
   const totalPages = pagination.totalPages || 1;
 
-  /* ─── Render ─────────────────────────────────────────── */
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      {/* Header */}
       <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-zinc-900 dark:text-white sm:text-3xl lg:text-4xl">
@@ -1203,8 +1284,6 @@ const AdminPosts = () => {
           editingPost={editingPost}
           formData={formData}
           setFormData={setFormData}
-          imageInput={imageInput}
-          setImageInput={setImageInput}
           editor={editor}
           stats={contentStats}
           submitting={submitting}
@@ -1229,6 +1308,11 @@ const AdminPosts = () => {
 };
 
 export default AdminPosts;
+
+
+
+
+
 
 
 
