@@ -1115,23 +1115,36 @@ const AdminPosts = () => {
       fd.append('description', formData.description);
       fd.append('isPublished', String(formData.isPublished));
 
-      // Append images: files as files, URLs as URLs
+      const urlStrings = [];
+      const files = [];
+
       for (const item of formData.images) {
-        if (item instanceof File) {
-          fd.append('images', item);
-        } else if (typeof item === 'string') {
-          fd.append('images', item);
-        }
+        if (item instanceof File) files.push(item);
+        else if (typeof item === 'string') urlStrings.push(item);
       }
 
-      // Explicitly remove Content-Type so browser sets multipart boundary
-      const config = { headers: { 'Content-Type': 'multipart/form-data' } };
+      if (urlStrings.length > 0) {
+        fd.append('images', JSON.stringify(urlStrings));
+      }
+      for (const file of files) {
+        fd.append('images', file);
+      }
+
+      console.log('📤 Submitting FormData:', {
+        title: fd.get('title'),
+        urlStrings,
+        filesCount: files.length,
+      });
+
+      const config = {};
 
       let res;
       if (editingPost) {
         res = await api.patch(`/api/posts/${editingPost._id}`, fd, config);
         toast.success('Post updated successfully');
-        setPosts((prev) => prev.map((p) => (p._id === editingPost._id ? res.data.data : p)));
+        setPosts((prev) =>
+          prev.map((p) => (p._id === editingPost._id ? res.data.data : p))
+        );
       } else {
         res = await api.post('/api/posts', fd, config);
         toast.success('Post created successfully');
@@ -1142,11 +1155,8 @@ const AdminPosts = () => {
     } catch (err) {
       console.error('Submit error:', err);
       const status = err.response?.status;
-      const message =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        (status === 401 ? 'Session expired — please log in again.' : 'Operation failed');
-      toast.error(message);
+      const backendErr = err.response?.data?.error || err.response?.data?.message;
+      toast.error(`[${status || 'ERR'}] ${backendErr || 'Operation failed'}`);
     } finally {
       setSubmitting(false);
     }
