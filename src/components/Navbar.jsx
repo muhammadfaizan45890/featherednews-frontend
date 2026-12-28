@@ -44,11 +44,10 @@ const getApiInstance = () => {
   if (API && typeof API.get === "function") {
     instance = API;
   } else {
-    const baseURL =
-      typeof API === "string"
-        ? API
-        : import.meta.env.VITE_API_URL || "http://localhost:8000";
-    instance = axios.create({ baseURL });
+    instance = axios.create({
+      baseURL: import.meta.env.VITE_API_URL || "http://localhost:8000",
+      headers: { "Content-Type": "application/json" },
+    });
   }
   instance.interceptors.request.use(
     (config) => {
@@ -106,7 +105,7 @@ const Navbar = () => {
       try {
         setCategoriesLoading(true);
         const res = await api.get("/api/posts", { params: { limit: 100, page: 1 } });
-        const posts = res.data?.data || [];
+        const posts = res.data.data || [];
         const unique = [...new Set(posts.map((p) => p.category).filter(Boolean))];
         setCategories(unique);
       } catch (error) {
@@ -119,39 +118,32 @@ const Navbar = () => {
   }, []);
 
   /* ─── Nav items ──────────────────────────────────────── */
-  const navItems = useMemo(
-    () => [
-      { label: "Home", link: "/" },
-      { label: "News", link: "/news" },
-      { label: "Listen", link: "/audio" },
-      { label: "Advertise", link: "/advertise" },
-      { label: "About", link: "/about" },
-      { label: "Contact", link: "/contact" },
-      { label: "Privacy", link: "/privacy" },
-    ],
-    []
-  );
+  const navItems = useMemo(() => [
+    { label: "Home", link: "/" },
+    { label: "News", link: "/news" },
+    { label: "Listen", link: "/audio" },
+    { label: "Advertise", link: "/advertise" },
+    { label: "About", link: "/about" },
+    { label: "Contact", link: "/contact" },
+    { label: "Privacy", link: "/privacy" },
+  ], []);
 
-  const mobileNavItems = useMemo(
-    () =>
-      [
-        { label: "Home", link: "/" },
-        { label: "News", link: "/news" },
-        { label: "Listen", link: "/audio" },
-        {
-          label: "Categories",
-          sub: categories.map((cat) => ({
-            label: cat,
-            link: `/news?category=${encodeURIComponent(cat)}`,
-          })),
-        },
-        { label: "Advertise", link: "/advertise" },
-        { label: "Privacy", link: "/privacy" },
-        { label: "Contact", link: "/contact" },
-        { label: "About", link: "/about" },
-      ].filter((item) => item.sub?.length > 0 || item.link),
-    [categories]
-  );
+  const mobileNavItems = useMemo(() => [
+    { label: "Home", link: "/" },
+    { label: "News", link: "/news" },
+    { label: "Listen", link: "/audio" },
+    {
+      label: "Categories",
+      sub: categories.map((cat) => ({
+        label: cat,
+        link: `/news?category=${encodeURIComponent(cat)}`,
+      })),
+    },
+    { label: "Advertise", link: "/advertise" },
+    { label: "Privacy", link: "/privacy" },
+    { label: "Contact", link: "/contact" },
+    { label: "About", link: "/about" },
+  ].filter((item) => item.sub?.length > 0 || item.link), [categories]);
 
   /* ─── Close on route change ──────────────────────────── */
   useEffect(() => {
@@ -165,9 +157,7 @@ const Navbar = () => {
   /* ─── Auto‑close sidebar if viewport grows to desktop ── */
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
-    const onChange = (e) => {
-      if (e.matches) setSidebarOpen(false);
-    };
+    const onChange = (e) => { if (e.matches) setSidebarOpen(false); };
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
@@ -180,8 +170,7 @@ const Navbar = () => {
         sidebarRef.current &&
         !sidebarRef.current.contains(e.target) &&
         !menuButtonRef.current?.contains(e.target)
-      )
-        setSidebarOpen(false);
+      ) setSidebarOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
@@ -218,8 +207,7 @@ const Navbar = () => {
     const onKey = (e) => {
       const tag = document.activeElement?.tagName;
       const typing =
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
+        tag === "INPUT" || tag === "TEXTAREA" ||
         document.activeElement?.isContentEditable;
       const slash = e.key === "/" && !typing;
       if (slash) {
@@ -245,11 +233,9 @@ const Navbar = () => {
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
+        e.preventDefault(); last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+        e.preventDefault(); first.focus();
       }
     };
     document.addEventListener("keydown", trap);
@@ -270,18 +256,13 @@ const Navbar = () => {
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
+        e.preventDefault(); last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+        e.preventDefault(); first.focus();
       }
     };
     document.addEventListener("keydown", trap);
-    return () => {
-      clearTimeout(t);
-      document.removeEventListener("keydown", trap);
-    };
+    return () => { clearTimeout(t); document.removeEventListener("keydown", trap); };
   }, [searchOpen]);
 
   /* ─── Scroll state ───────────────────────────────────── */
@@ -296,9 +277,7 @@ const Navbar = () => {
     const lock = sidebarOpen || searchOpen;
     const prev = document.body.style.overflow;
     document.body.style.overflow = lock ? "hidden" : prev;
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    return () => { document.body.style.overflow = prev; };
   }, [sidebarOpen, searchOpen]);
 
   /* ─── Search suggestions + keyboard nav ──────────────── */
@@ -349,19 +328,16 @@ const Navbar = () => {
     setMobileOpenDropdown(null);
   }, []);
 
-  const handleSearchSubmit = useCallback(
-    (e) => {
-      e.preventDefault();
-      const q = searchQuery.trim();
-      if (q) {
-        navigate(`/news?search=${encodeURIComponent(q)}`);
-        setSearchOpen(false);
-        setSearchQuery("");
-        setActiveIndex(-1);
-      }
-    },
-    [searchQuery, navigate]
-  );
+  const handleSearchSubmit = useCallback((e) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    if (q) {
+      navigate(`/news?search=${encodeURIComponent(q)}`);
+      setSearchOpen(false);
+      setSearchQuery("");
+      setActiveIndex(-1);
+    }
+  }, [searchQuery, navigate]);
 
   /* ─── Swipe-to-close (mobile drawer) ─────────────────── */
   const onTouchStart = (e) => {
@@ -373,19 +349,14 @@ const Navbar = () => {
   };
   const onTouchEnd = () => {
     if (touchStartX.current - touchEndX.current > 75) closeSidebar();
-    touchStartX.current = 0;
-    touchEndX.current = 0;
+    touchStartX.current = 0; touchEndX.current = 0;
   };
 
   /* ─── Auth helpers ───────────────────────────────────── */
   const getUserInitials = () => {
     if (user?.fullname) {
-      return user.fullname
-        .split(" ")
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2);
+      return user.fullname.split(" ")
+        .map((n) => n[0]).join("").toUpperCase().slice(0, 2);
     }
     if (user?.email) return user.email[0].toUpperCase();
     return "U";
@@ -394,8 +365,7 @@ const Navbar = () => {
   const logoutHandler = useCallback(async () => {
     try {
       const res = await api.post(
-        "/user/logout",
-        {},
+        "/user/logout", {},
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
       if (res.data.success) {
@@ -416,7 +386,7 @@ const Navbar = () => {
   /* ─── Render ─────────────────────────────────────────── */
   return (
     <header
-      className={`sticky top-0 z-50 w-full max-w-full border-b transition-all duration-300 ${
+      className={`sticky top-0 z-50 w-full border-b transition-all duration-300 ${
         isScrolled
           ? "border-gray-200/80 bg-white/85 shadow-[0_2px_20px_-8px_rgba(0,0,0,0.12)] backdrop-blur-xl supports-[backdrop-filter]:bg-white/70"
           : "border-transparent bg-white"
@@ -431,25 +401,24 @@ const Navbar = () => {
             transition-duration: .001ms !important;
           }
         }
-        html, body { overflow-x: hidden; }
       `}</style>
 
       <div className="mx-auto w-full max-w-[1400px] px-3 sm:px-5 lg:px-8">
-        {/* ─── Top bar (safe 3-column grid) ── */}
+        {/* ─── Top bar (3-column grid for true centering) ── */}
         <div
-          className={`grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 transition-[padding] duration-300 ${
+          className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 transition-[padding] duration-300 ${
             isScrolled ? "py-2.5 sm:py-3" : "py-3 sm:py-4 md:py-4"
           }`}
         >
           {/* Left: menu (mobile/tablet) + search */}
-          <div className="flex min-w-0 items-center justify-start gap-0.5 sm:gap-2.5">
+          <div className="flex items-center justify-start gap-0.5 sm:gap-2.5">
             <button
               ref={menuButtonRef}
               onClick={toggleSidebar}
               aria-label={sidebarOpen ? "Close menu" : "Open menu"}
               aria-expanded={sidebarOpen}
               aria-controls="sidebar-drawer"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-gray-700
+              className="grid h-10 w-10 place-items-center rounded-full text-gray-700
                          transition-colors hover:bg-gray-100 hover:text-black
                          focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
                          lg:hidden"
@@ -463,7 +432,7 @@ const Navbar = () => {
               onClick={() => setSearchOpen(true)}
               aria-label="Search"
               title="Search"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-none text-gray-700
+              className="grid h-10 w-10 place-items-center rounded-none text-gray-700
                          transition-colors hover:bg-gray-100 hover:text-black
                          focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
                          lg:hidden"
@@ -471,6 +440,7 @@ const Navbar = () => {
               <FiSearch size={19} />
             </button>
 
+            {/* Desktop search trigger — square corners */}
             <button
               onClick={() => setSearchOpen(true)}
               className="hidden items-center gap-2 rounded-none border border-gray-200 bg-gray-50/60
@@ -486,34 +456,34 @@ const Navbar = () => {
           <Link
             to="/"
             aria-label="Feathered News — Home"
-            className="min-w-0 max-w-full justify-self-center rounded text-center
+            className="justify-self-center rounded text-center
                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black
                        transition-opacity hover:opacity-80"
           >
-            <div className="flex items-center justify-center gap-1 sm:gap-1.5">
+            <div className="flex items-center justify-center gap-1.5 sm:gap-2">
               <FiFeather
                 className="shrink-0 text-black"
                 style={{
-                  width: "clamp(18px, 4.5vw, 28px)",
-                  height: "clamp(18px, 4.5vw, 28px)",
+                  width: "clamp(20px, 5vw, 30px)",
+                  height: "clamp(20px, 5vw, 30px)",
                 }}
               />
               <h1
-                className="truncate whitespace-nowrap font-black leading-none tracking-tight"
-                style={{ fontSize: "clamp(1rem, 4.2vw, 1.65rem)" }}
+                className="whitespace-nowrap font-black leading-none tracking-tight"
+                style={{ fontSize: "clamp(1.22rem, 4.8vw, 1.75rem)" }}
               >
                 <span className="font-light text-gray-800">𝙵𝙴𝙰𝚃𝙷𝙴𝚁𝙴𝙳</span>
                 <span className="font-extrabold text-black">NEWS</span>
               </h1>
             </div>
-            <p className="mt-0.5 truncate text-[7px] font-light uppercase tracking-[0.22em] text-gray-400
-                          sm:mt-1 sm:text-[9px] sm:tracking-[0.38em]">
+            <p className="mt-0.5 text-[8px] font-light uppercase tracking-[0.25em] text-gray-400
+                          sm:mt-1 sm:text-[10px] sm:tracking-[0.4em]">
               Stories That Soar
             </p>
           </Link>
 
           {/* Right: socials + auth */}
-          <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2">
             <div className="hidden items-center gap-1.5 xl:flex">
               {[
                 { href: "#", label: "Facebook", icon: FaFacebookF },
@@ -539,11 +509,11 @@ const Navbar = () => {
             {user ? (
               <Link
                 to={profileRoute}
-                className="group flex min-w-0 items-center gap-2 rounded-full p-0.5 pr-1 transition-colors
+                className="group flex items-center gap-2 rounded-full p-0.5 pr-1 transition-colors
                            hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
                            sm:pr-2.5"
               >
-                <Avatar className="h-9 w-9 shrink-0 ring-2 ring-white transition-transform group-hover:scale-105">
+                <Avatar className="h-9 w-9 ring-2 ring-white transition-transform group-hover:scale-105">
                   <AvatarImage src={getAvatarUrl(user?.avatar)} />
                   <AvatarFallback className="bg-gray-200 text-xs font-bold text-gray-700">
                     {getUserInitials()}
@@ -565,7 +535,7 @@ const Navbar = () => {
                 to="/login"
                 aria-label="Log in"
                 title="Log in"
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-gray-800
+                className="grid h-10 w-10 place-items-center rounded-full text-gray-800
                            transition-colors hover:bg-gray-100 hover:text-black
                            focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
               >
@@ -575,7 +545,7 @@ const Navbar = () => {
           </div>
         </div>
 
-        {/* ─── Desktop primary nav (lg+) ── */}
+        {/* ─── Desktop primary nav (lg+) — underline active state ── */}
         <nav aria-label="Primary" className="relative hidden lg:block">
           <ul className="flex items-center justify-center gap-1 pb-2">
             {navItems.map((item) => {
@@ -590,11 +560,10 @@ const Navbar = () => {
                                 ${active ? "text-black" : "text-gray-600 hover:text-black"}`}
                   >
                     {item.label}
+                    {/* Active underline */}
                     <span
                       className={`absolute bottom-0 left-3.5 right-3.5 h-[2px] rounded-full transition-all duration-300 ${
-                        active
-                          ? "bg-black scale-x-100"
-                          : "bg-transparent scale-x-0 group-hover:bg-gray-300 group-hover:scale-x-100"
+                        active ? "bg-black scale-x-100" : "bg-transparent scale-x-0 group-hover:bg-gray-300 group-hover:scale-x-100"
                       }`}
                     />
                   </Link>
@@ -619,9 +588,7 @@ const Navbar = () => {
                 />
                 <span
                   className={`absolute bottom-0 left-3.5 right-3.5 h-[2px] rounded-full transition-all duration-300 ${
-                    desktopCatOpen
-                      ? "bg-black scale-x-100"
-                      : "bg-transparent scale-x-0 group-hover:bg-gray-300 group-hover:scale-x-100"
+                    desktopCatOpen ? "bg-black scale-x-100" : "bg-transparent scale-x-0 group-hover:bg-gray-300 group-hover:scale-x-100"
                   }`}
                 />
               </button>
@@ -630,11 +597,9 @@ const Navbar = () => {
                 className={`absolute left-1/2 top-full z-50 mt-2 w-[min(640px,90vw)] -translate-x-1/2
                             origin-top rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl
                             transition-all duration-200
-                            ${
-                              desktopCatOpen
-                                ? "pointer-events-auto visible scale-100 opacity-100"
-                                : "pointer-events-none invisible scale-95 opacity-0"
-                            }`}
+                            ${desktopCatOpen
+                              ? "pointer-events-auto visible scale-100 opacity-100"
+                              : "pointer-events-none invisible scale-95 opacity-0"}`}
               >
                 <div className="mb-3 flex items-center justify-between">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
@@ -643,7 +608,8 @@ const Navbar = () => {
                   <Link
                     to="/news"
                     onClick={() => setDesktopCatOpen(false)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600
+                               hover:underline"
                   >
                     All news <FiArrowUpRight size={12} />
                   </Link>
@@ -678,10 +644,10 @@ const Navbar = () => {
         </nav>
       </div>
 
-      {/* ─── Search command palette ────── */}
+      {/* ─── Search command palette — sharp corners ────── */}
       {searchOpen && (
         <div
-          className="fixed inset-0 z-[60] flex items-start justify-center overflow-x-hidden bg-black/40 p-3 backdrop-blur-sm sm:p-8"
+          className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 p-4 backdrop-blur-sm sm:p-8"
           onClick={() => setSearchOpen(false)}
           style={{ animation: "drawerIn .18s ease-out" }}
         >
@@ -689,24 +655,19 @@ const Navbar = () => {
             onSubmit={handleSearchSubmit}
             ref={searchPanelRef}
             onClick={(e) => e.stopPropagation()}
-            className="mt-[8vh] w-full max-w-2xl overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl"
+            className="mt-[8vh] w-full max-w-2xl overflow-hidden rounded-none border border-gray-200
+                       bg-white shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-label="Search"
           >
             <div className="relative border-b border-gray-100">
-              <FiSearch
-                size={18}
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-              />
+              <FiSearch size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setActiveIndex(-1);
-                }}
+                onChange={(e) => { setSearchQuery(e.target.value); setActiveIndex(-1); }}
                 placeholder="Search articles, topics, or keywords…"
                 className="w-full bg-transparent py-4 pl-12 pr-24 text-base text-gray-900
                            placeholder:text-gray-400 focus:outline-none"
@@ -715,10 +676,7 @@ const Navbar = () => {
               {searchQuery ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    searchInputRef.current?.focus();
-                  }}
+                  onClick={() => { setSearchQuery(""); searchInputRef.current?.focus(); }}
                   aria-label="Clear search"
                   className="absolute right-14 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center
                              rounded-none text-gray-400 transition-colors hover:bg-gray-100 hover:text-black"
@@ -726,8 +684,8 @@ const Navbar = () => {
                   <FiX size={15} />
                 </button>
               ) : null}
-              <kbd className="absolute right-4 top-1/2 hidden -translate-y-1/2 rounded-none border border-gray-200
-                              bg-gray-50 px-1.5 py-0.5 font-mono text-[10px] text-gray-400 sm:inline-block">
+              <kbd className="absolute right-4 top-1/2 -translate-y-1/2 rounded-none border border-gray-200
+                              bg-gray-50 px-1.5 py-0.5 font-mono text-[10px] text-gray-400">
                 ESC
               </kbd>
             </div>
@@ -758,14 +716,14 @@ const Navbar = () => {
                                         text-left text-sm transition-colors
                                         ${active ? "bg-gray-100 text-black" : "text-gray-700 hover:bg-gray-50"}`}
                           >
-                            <span className="flex min-w-0 items-center gap-2.5">
+                            <span className="flex items-center gap-2.5">
                               <span
                                 className="h-2 w-2 shrink-0 rounded-full"
                                 style={{ background: c.fg }}
                               />
-                              <span className="truncate">{s.label}</span>
+                              {s.label}
                             </span>
-                            <FiChevronRight size={14} className="shrink-0 text-gray-400" />
+                            <FiChevronRight size={14} className="text-gray-400" />
                           </button>
                         </li>
                       );
@@ -775,14 +733,15 @@ const Navbar = () => {
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/60 px-4 py-2 text-[11px] text-gray-500">
+            <div className="flex items-center justify-between gap-2 border-t border-gray-100
+                            bg-gray-50/60 px-4 py-2 text-[11px] text-gray-500">
               <span className="hidden sm:inline">
                 Navigate <kbd className="rounded-none border border-gray-200 bg-white px-1">↑</kbd>{" "}
                 <kbd className="rounded-none border border-gray-200 bg-white px-1">↓</kbd> · Enter to search
               </span>
               <button
                 type="submit"
-                className="ml-auto inline-flex items-center gap-1.5 rounded-none bg-black px-3 py-1.5
+                className="inline-flex items-center gap-1.5 rounded-none bg-black px-3 py-1.5
                            text-[11px] font-semibold text-white transition-colors hover:bg-gray-800"
               >
                 <FiSearch size={12} /> Search
@@ -811,31 +770,28 @@ const Navbar = () => {
         aria-modal="true"
         aria-label="Navigation menu"
         aria-hidden={!sidebarOpen}
-        className={`fixed right-0 top-0 z-50 flex h-[100dvh] w-[min(320px,86vw)] max-w-[86vw]
-                    flex-col overflow-x-hidden bg-white shadow-2xl
-                    transition-transform duration-300 ease-out will-change-transform
+        className={`fixed right-0 top-0 z-50 flex h-[100dvh] w-[min(340px,88vw)] flex-col bg-white
+                    shadow-2xl transition-transform duration-300 ease-out will-change-transform
                     lg:hidden
                     ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-4 py-3.5
+        <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3.5
                         bg-gradient-to-r from-gray-50 to-white">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-black text-white">
+          <div className="flex items-center gap-2">
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-black text-white">
               <FiFeather size={16} />
             </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold leading-tight text-gray-900">Menu</p>
-              <p className="truncate text-[10px] uppercase tracking-wider text-gray-400">
-                Feathered News
-              </p>
+            <div>
+              <p className="text-sm font-bold leading-tight text-gray-900">Menu</p>
+              <p className="text-[10px] uppercase tracking-wider text-gray-400">Feathered News</p>
             </div>
           </div>
           <button
             ref={closeButtonRef}
             onClick={closeSidebar}
             aria-label="Close menu"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-gray-600 transition-colors
+            className="grid h-9 w-9 place-items-center rounded-full text-gray-600 transition-colors
                        hover:bg-gray-200 hover:text-black focus:outline-none
                        focus-visible:ring-2 focus-visible:ring-red-500"
           >
@@ -845,13 +801,13 @@ const Navbar = () => {
 
         {/* User card */}
         {user && (
-          <div className="shrink-0 border-b border-gray-100 p-4">
+          <div className="border-b border-gray-100 p-4">
             <Link
               to={profileRoute}
               onClick={closeSidebar}
-              className="group flex min-w-0 items-center gap-3 rounded-xl p-2 transition-colors hover:bg-gray-50"
+              className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-gray-50"
             >
-              <Avatar className="h-12 w-12 shrink-0 ring-2 ring-white transition-transform group-hover:scale-105">
+              <Avatar className="h-12 w-12 ring-2 ring-white transition-transform group-hover:scale-105">
                 <AvatarImage src={getAvatarUrl(user?.avatar)} />
                 <AvatarFallback className="bg-gray-200 text-sm font-bold text-gray-700">
                   {getUserInitials()}
@@ -869,16 +825,13 @@ const Navbar = () => {
                   </span>
                 )}
               </div>
-              <FiChevronRight
-                size={18}
-                className="shrink-0 text-gray-400 transition-transform group-hover:translate-x-0.5"
-              />
+              <FiChevronRight size={18} className="text-gray-400 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </div>
         )}
 
         {/* Nav */}
-        <nav className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-2 [scrollbar-width:thin]
+        <nav className="flex-1 overflow-y-auto py-2 [scrollbar-width:thin]
                         [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full
                         [&::-webkit-scrollbar-thumb]:bg-gray-300">
           <ul className="space-y-0.5">
@@ -897,20 +850,15 @@ const Navbar = () => {
                       className={`flex w-full items-center px-4 py-3 text-left transition-colors
                                   hover:bg-gray-50 ${active ? "bg-gray-50" : ""}`}
                     >
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-800">
-                        {item.label}
-                      </span>
+                      <span className="flex-1 text-sm font-medium text-gray-800">{item.label}</span>
                       <FiChevronDown
                         size={16}
-                        className={`shrink-0 text-gray-400 transition-transform duration-300 ${
-                          open ? "rotate-180" : ""
-                        }`}
+                        className={`text-gray-400 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
                       />
                     </button>
                     <div
-                      className={`overflow-hidden transition-[max-height] duration-300 ease-in-out ${
-                        open ? "max-h-[600px]" : "max-h-0"
-                      }`}
+                      className={`overflow-hidden transition-[max-height] duration-300 ease-in-out
+                                  ${open ? "max-h-[600px]" : "max-h-0"}`}
                     >
                       <ul className="bg-gray-50/80 py-1">
                         {categoriesLoading ? (
@@ -926,14 +874,14 @@ const Navbar = () => {
                                 <Link
                                   to={sub.link}
                                   onClick={closeSidebar}
-                                  className="flex min-w-0 items-center gap-2.5 px-8 py-2.5 text-sm
+                                  className="flex items-center gap-2.5 px-8 py-2.5 text-sm
                                              text-gray-600 transition-colors hover:bg-gray-100 hover:text-black"
                                 >
                                   <span
                                     className="h-1.5 w-1.5 shrink-0 rounded-full"
                                     style={{ background: c.fg }}
                                   />
-                                  <span className="truncate">{sub.label}</span>
+                                  {sub.label}
                                 </Link>
                               </li>
                             );
@@ -954,8 +902,8 @@ const Navbar = () => {
                     className={`flex items-center px-4 py-3 text-sm font-medium transition-colors
                                 hover:bg-gray-50 ${active ? "bg-gray-50 text-black" : "text-gray-700"}`}
                   >
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-black" />}
+                    <span className="flex-1">{item.label}</span>
+                    {active && <span className="h-1.5 w-1.5 rounded-full bg-black" />}
                   </Link>
                 </li>
               );
@@ -964,8 +912,8 @@ const Navbar = () => {
         </nav>
 
         {/* Footer */}
-        <div className="shrink-0 border-t border-gray-200 bg-gray-50/60">
-          <div className="flex items-center justify-center gap-2 border-b border-gray-200 px-3 py-3">
+        <div className="border-t border-gray-200 bg-gray-50/60">
+          <div className="flex items-center justify-center gap-2.5 border-b border-gray-200 px-4 py-3">
             {[
               { href: "#", label: "Facebook", icon: FaFacebookF },
               { href: "https://x.com/feathered_pen", label: "Twitter", icon: FaXTwitter },
@@ -978,7 +926,7 @@ const Navbar = () => {
                 aria-label={label}
                 target={href.startsWith("http") ? "_blank" : undefined}
                 rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gray-300
+                className="grid h-9 w-9 place-items-center rounded-full border border-gray-300
                            text-gray-600 transition-all hover:border-black hover:bg-black hover:text-white"
               >
                 <Icon size={15} />
@@ -986,7 +934,7 @@ const Navbar = () => {
             ))}
           </div>
 
-          <div className="p-3.5">
+          <div className="p-4">
             {user ? (
               <div className="flex flex-col gap-2">
                 {userRole === "admin" && (
@@ -1012,18 +960,18 @@ const Navbar = () => {
                 <Link
                   to="/login"
                   onClick={closeSidebar}
-                  className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-black
-                             px-3 py-2.5 text-sm font-medium text-white transition-colors hover:bg-gray-800"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-black
+                             px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-gray-800"
                 >
-                  <FiLogIn size={15} className="shrink-0" /> Log In
+                  <FiLogIn size={15} /> Log In
                 </Link>
                 <Link
                   to="/signup"
                   onClick={closeSidebar}
-                  className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gray-100
-                             px-3 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-gray-100
+                             px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200"
                 >
-                  <FiUser size={15} className="shrink-0" /> Sign Up
+                  <FiUser size={15} /> Sign Up
                 </Link>
               </div>
             )}
