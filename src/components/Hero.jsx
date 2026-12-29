@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import API from "../utils/api";
@@ -9,10 +9,11 @@ const getApiInstance = () => {
   if (API && typeof API.get === "function") {
     instance = API;
   } else {
-    instance = axios.create({
-      baseURL: import.meta.env.VITE_API_URL || "https://featherednews.vercel.app",
-      headers: { "Content-Type": "application/json" },
-    });
+    const baseURL =
+      typeof API === "string"
+        ? API
+        : import.meta.env.VITE_API_URL || "http://localhost:8000";
+    instance = axios.create({ baseURL });
   }
   instance.interceptors.request.use(
     (config) => {
@@ -118,12 +119,15 @@ const staticSlides = [
 const SLIDE_DURATION = 2500;
 const INPUT_LOCK_MS = 200;
 
-// ─── Hero height: unchanged on mobile/tablet, shorter on desktop (lg+) ──
-// Below `lg` this keeps its original fluid clamp() behavior.
-// From `lg` up, height steps down and scales more gently, since desktop
-// viewports don't need a hero this tall to feel "above the fold".
 const HERO_HEIGHT_CLASSES =
   "h-[clamp(220px,50vw,640px)] lg:h-[400px] xl:h-[440px] 2xl:h-[470px]";
+
+const sanitizeSlides = (list) => {
+  if (!Array.isArray(list)) return [];
+  return [...list]
+    .filter((s) => s && s.isActive !== false && s.image)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+};
 
 const Hero = () => {
   const [slides, setSlides] = useState([]);
@@ -145,36 +149,39 @@ const Hero = () => {
 
   // ─── Fetch slides ──────────────────────────────────
   useEffect(() => {
+    let cancelled = false;
+
     const fetchSlides = async () => {
       try {
         setLoading(true);
         const res = await api.get("/api/hero");
-        let fetched = [];
-        if (res.data.success && res.data.data.length > 0) {
-          fetched = res.data.data;
-        } else {
-          fetched = staticSlides;
+        const backendSlides = res.data?.success ? res.data.data : [];
+        const cleanBackend = sanitizeSlides(backendSlides);
+
+        const finalSlides =
+          cleanBackend.length > 0 ? cleanBackend : sanitizeSlides(staticSlides);
+
+        if (!cancelled) {
+          setSlides(finalSlides);
+          setCurrentIndex(0);
+          setError(null);
         }
-
-        // ── Filter only active slides ──
-        const active = fetched.filter((s) => s.isActive !== false);
-        // ── Sort by order ──
-        const sorted = active.sort((a, b) => (a.order || 0) - (b.order || 0));
-
-        setSlides(sorted);
-        setError(null);
       } catch (err) {
         console.error("Error fetching hero slides:", err);
-        setError("Failed to load hero slides");
-        // Use static fallback, filtered and sorted
-        const active = staticSlides.filter((s) => s.isActive !== false);
-        const sorted = active.sort((a, b) => (a.order || 0) - (b.order || 0));
-        setSlides(sorted);
+        if (!cancelled) {
+          setError("Failed to load hero slides");
+          setSlides(sanitizeSlides(staticSlides));
+          setCurrentIndex(0);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
+
     fetchSlides();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // ─── Navigation ────────────────────────────────────
@@ -204,7 +211,7 @@ const Hero = () => {
 
   // ─── Auto-play ─────────────────────────────────────
   useEffect(() => {
-    if (totalSlides === 0 || isPaused) return;
+    if (totalSlides <= 1 || isPaused) return;
     autoPlayRef.current = setInterval(nextSlide, SLIDE_DURATION);
     return () => {
       if (autoPlayRef.current) {
@@ -216,12 +223,15 @@ const Hero = () => {
 
   // ─── Preload images ──────────────────────────────
   useEffect(() => {
-    if (totalSlides === 0) return;
+    if (totalSlides <= 1) return;
     const nextIndex = (currentIndex + 1) % totalSlides;
     const prevIndex = (currentIndex - 1 + totalSlides) % totalSlides;
     [nextIndex, prevIndex].forEach((i) => {
-      const img = new Image();
-      img.src = slides[i]?.image;
+      const src = slides[i]?.image;
+      if (src) {
+        const img = new Image();
+        img.src = src;
+      }
     });
   }, [currentIndex, slides, totalSlides]);
 
@@ -235,7 +245,7 @@ const Hero = () => {
 
   // ─── Keyboard ─────────────────────────────────────
   useEffect(() => {
-    if (totalSlides === 0) return;
+    if (totalSlides <= 1) return;
     const node = containerRef.current;
     if (!node) return;
     const handleKeyDown = (e) => {
@@ -346,12 +356,14 @@ const Hero = () => {
                   >
                     <img
                       src={slide.image}
-                      alt={slide.alt || slide.title}
+                      alt={slide.alt || slide.title || "Hero slide"}
                       className="w-full h-full object-cover"
                       loading={idx === currentIndex ? "eager" : "lazy"}
                       style={{ filter: "brightness(1.05) contrast(1.05)" }}
                       onError={(e) => {
-                        e.target.src = "https://via.placeholder.com/1400x620?text=Image+Unavailable";
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src =
+                          "https://via.placeholder.com/1400x620?text=Image+Unavailable";
                       }}
                     />
                     <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/20 to-transparent" />
@@ -373,7 +385,7 @@ const Hero = () => {
                             marginBottom: "clamp(2px, 0.8vw, 16px)",
                           }}
                         >
-                          ■ {slide.category}
+                          ■ {slide.category || "Featured"}
                         </p>
                         <h1
                           className="font-extrabold leading-tight drop-shadow-xl line-clamp-3"
@@ -402,7 +414,10 @@ const Hero = () => {
                           }}
                         >
                           {slide.buttonText || "Read More"}
-                          <span aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1">
+                          <span
+                            aria-hidden="true"
+                            className="transition-transform duration-300 group-hover:translate-x-1"
+                          >
                             →
                           </span>
                         </span>
@@ -417,7 +432,8 @@ const Hero = () => {
           {/* ─── Slide counter ────────────────────────── */}
           <div className="absolute top-2 xs:top-3 sm:top-4 md:top-5 right-2 xs:right-3 sm:right-4 md:right-6 z-20">
             <span className="text-white/90 text-[9px] xs:text-[10px] sm:text-xs font-mono tracking-wider bg-black/40 backdrop-blur-sm px-1.5 xs:px-2 py-0.5 xs:py-1">
-              {String(currentIndex + 1).padStart(2, "0")} / {String(totalSlides).padStart(2, "0")}
+              {String(currentIndex + 1).padStart(2, "0")} /{" "}
+              {String(totalSlides).padStart(2, "0")}
             </span>
           </div>
 
@@ -426,18 +442,23 @@ const Hero = () => {
             {slides.map((_, index) => (
               <button
                 key={index}
-                onClick={() => goToSlide(index)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goToSlide(index);
+                }}
                 aria-label={`Go to slide ${index + 1}`}
                 aria-current={index === currentIndex}
                 className={`h-1 xs:h-1.5 rounded-full transition-all duration-300 ${
-                  index === currentIndex ? "w-5 xs:w-6 bg-white" : "w-2 xs:w-3 bg-white/40 hover:bg-white/60"
+                  index === currentIndex
+                    ? "w-5 xs:w-6 bg-white"
+                    : "w-2 xs:w-3 bg-white/40 hover:bg-white/60"
                 }`}
               />
             ))}
           </div>
         </div>
 
-        {/* ─── Thumbnail rail: hidden on mobile (xs), visible on tablet (sm+md), hidden on desktop (lg+) ── */}
+        {/* ─── Thumbnail rail (tablet only) ── */}
         <div className="hidden sm:flex lg:hidden gap-0.5 xs:gap-1 sm:gap-1.5 mt-2 md:mt-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600">
           {slides.map((slide, index) => (
             <button
@@ -455,20 +476,26 @@ const Hero = () => {
               <span className="min-w-0">
                 <span
                   className={`block text-[8px] xs:text-[10px] uppercase tracking-wider font-semibold ${
-                    index === currentIndex ? "text-red-500" : "text-gray-400 dark:text-gray-500"
+                    index === currentIndex
+                      ? "text-red-500"
+                      : "text-gray-400 dark:text-gray-500"
                   }`}
                 >
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <span
                   className={`hidden xs:block text-[10px] sm:text-xs md:text-sm font-medium truncate ${
-                    index === currentIndex ? "text-black dark:text-white" : "text-gray-500 dark:text-gray-400"
+                    index === currentIndex
+                      ? "text-black dark:text-white"
+                      : "text-gray-500 dark:text-gray-400"
                   }`}
                 >
                   {slide.title}
                 </span>
               </span>
-              {index === currentIndex && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-500" />}
+              {index === currentIndex && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-500" />
+              )}
             </button>
           ))}
         </div>
