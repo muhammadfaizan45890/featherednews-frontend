@@ -1,412 +1,365 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
-  FaPhoneAlt,
-  FaEnvelope,
-  FaMapMarkerAlt,
-  FaFacebookF,
-  FaTwitter,
-  FaInstagram,
-  FaYoutube,
-  FaPinterest,
-  FaChevronDown,
-  FaChevronUp,
-  FaArrowUp,
-  FaPaperPlane,
+  FaFacebookF, FaInstagram, FaYoutube, FaPinterest, FaChevronDown, FaArrowUp,
 } from "react-icons/fa";
-import { FiClock, FiCalendar, FiFeather } from "react-icons/fi";
+import { FaXTwitter } from "react-icons/fa6";
+import { FiCalendar, FiFeather } from "react-icons/fi";
 import axios from "axios";
 import API from "@/utils/api";
-import { FaXTwitter } from "react-icons/fa6";
 
-// ─── Helper: create a reliable API instance ──────────
-const getApiInstance = () => {
-  let instance;
-  if (API && typeof API.get === 'function') {
-    instance = API;
-  } else {
-    instance = axios.create({
-      baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000',
-      headers: { 'Content-Type': 'application/json' },
-    });
+/* ─── API helpers ──────────────────────────────────────── */
+/* "@/utils/api" may export an axios instance or a base-URL string */
+const isClient = typeof API?.get === "function";
+const API_BASE = isClient
+  ? API.defaults?.baseURL || ""
+  : import.meta.env.VITE_API_URL || (typeof API === "string" && API) || "http://localhost:8000";
+
+const api = isClient
+  ? API
+  : axios.create({ baseURL: API_BASE, headers: { "Content-Type": "application/json" } });
+
+api.interceptors?.request.use((config) => {
+  const token = localStorage.getItem("accessToken");
+  if (token && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
-  instance.interceptors.request.use(
-    (config) => {
-      const token = localStorage.getItem('accessToken');
-      if (token) config.headers.Authorization = `Bearer ${token}`;
-      return config;
-    },
-    (error) => Promise.reject(error)
-  );
-  return instance;
+  return config;
+});
+
+/* ─── Static config ────────────────────────────────────── */
+/* TODO: replace "#" with your real URLs */
+const SOCIALS = [
+  { label: "Facebook", icon: FaFacebookF, href: "#", color: "hover:bg-[#1877F2]" },
+  { label: "X (Twitter)", icon: FaXTwitter, href: "https://x.com/feathered_pen", color: "hover:bg-black" },
+  { label: "Instagram", icon: FaInstagram, href: "#", color: "hover:bg-[#E4405F]" },
+  { label: "YouTube", icon: FaYoutube, href: "https://youtube.com/@featheredpen1?si=AXxxHTs8adUmQQlo", color: "hover:bg-[#FF0000]" },
+  { label: "Pinterest", icon: FaPinterest, href: "#", color: "hover:bg-[#E60023]" },
+];
+
+const QUICK_LINKS = [
+  { label: "About Feathered Pen", link: "/about" },
+  { label: "Contact Us", link: "/contact" },
+  { label: "Privacy Policy", link: "/privacy" },
+  { label: "Terms of Service", link: "/terms" },
+  { label: "Write for Us", link: "/write-for-us" },
+  { label: "Advertise", link: "/advertise" },
+];
+
+const BOTTOM_LINKS = [
+  { label: "Privacy", link: "/privacy" },
+  { label: "Terms", link: "/terms" },
+  { label: "Contact", link: "/contact" },
+];
+
+const DEFAULT_CATEGORIES = ["Travel", "Food", "Lifestyle", "News", "Business", "Fashion"];
+
+const FOCUS_RING = "focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500";
+const CONTAINER =
+  "mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-8 min-[1920px]:max-w-[1760px] min-[2560px]:max-w-[2240px]";
+const HEADING =
+  "text-xs font-bold uppercase tracking-wider text-white sm:text-sm min-[1920px]:text-base";
+const TEXT_LINK = `group flex items-center gap-2 py-1.5 text-sm text-gray-400 transition-colors
+  hover:text-white min-[1920px]:text-base ${FOCUS_RING}`;
+
+/* ─── Helpers ──────────────────────────────────────────── */
+const scrollToTop = () => {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
 };
 
-const api = getApiInstance();
+/* leave the page alone when a link is opened in a new tab */
+const handleLinkClick = (e) => {
+  if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) scrollToTop();
+};
 
+const formatDate = (value) => {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+};
+
+const getImageUrl = (image) => {
+  const path = typeof image === "string" ? image : image?.url;
+  if (!path) return null;
+  if (/^(https?:|data:|blob:|\/\/)/.test(path)) return path;
+  const base = (typeof API === "string" ? API : API_BASE).replace(/\/+$/, "");
+  return `${base}/${path.replace(/^\/+/, "")}`;
+};
+
+/* ─── Sub-components ───────────────────────────────────── */
+/* Accordion on phones, always-open column from md up */
+const Section = ({ id, title, className, children }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`border-b border-white/10 md:border-0 ${className}`}>
+      <h3 className={HEADING}>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls={id}
+          className={`flex w-full items-center justify-between py-3.5 text-left uppercase tracking-wider md:hidden ${FOCUS_RING}`}
+        >
+          {title}
+          <FaChevronDown className={`text-white/40 transition-transform duration-300 ${open ? "rotate-180" : ""}`} />
+        </button>
+        <span className="mb-4 hidden md:block">{title}</span>
+      </h3>
+      <div
+        id={id}
+        className={`grid transition-all duration-300 motion-reduce:transition-none md:visible md:grid-rows-[1fr]
+                    ${open ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]"}`}
+      >
+        <ul className="min-h-0 overflow-hidden">
+          {children}
+          <li aria-hidden="true" className="h-2 md:hidden" />
+        </ul>
+      </div>
+    </div>
+  );
+};
+
+const StoryCard = ({ post }) => {
+  const [broken, setBroken] = useState(false);
+  const src = getImageUrl(post.images?.[0]);
+  return (
+    <Link
+      to={`/news/${post.slug || post._id}`}
+      onClick={handleLinkClick}
+      className={`group -mx-2 flex h-full items-start gap-3 p-2 transition-colors hover:bg-white/5
+                  sm:mx-0 sm:flex-col xl:flex-row ${FOCUS_RING}`}
+    >
+      <div className="h-20 w-20 shrink-0 overflow-hidden bg-white/5 sm:aspect-video sm:h-auto sm:w-full
+                      xl:aspect-square xl:w-20 min-[1920px]:w-28">
+        {src && !broken ? (
+          <img
+            src={src}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setBroken(true)}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
+          />
+        ) : (
+          <div className="grid h-full w-full place-items-center text-white/20">
+            <FiFeather size={22} />
+          </div>
+        )}
+      </div>
+      <div className="min-w-0 flex-1 sm:w-full">
+        <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-red-400">
+          {post.category || "Uncategorized"}
+        </p>
+        <h4 className="line-clamp-2 break-words text-sm font-semibold text-gray-200 group-hover:text-white min-[1920px]:text-base">
+          {post.title}
+        </h4>
+        {formatDate(post.createdAt) && (
+          <p className="mt-1 flex items-center gap-1 text-[11px] text-white/40">
+            <FiCalendar size={11} />
+            <time dateTime={post.createdAt}>{formatDate(post.createdAt)}</time>
+          </p>
+        )}
+      </div>
+    </Link>
+  );
+};
+
+/* ─── Footer ───────────────────────────────────────────── */
 const Footer = () => {
-  const [showBackToTop, setShowBackToTop] = useState(false);
-  const [activeAccordion, setActiveAccordion] = useState(null);
-  const [email, setEmail] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [subscribeStatus, setSubscribeStatus] = useState(null);
+  const [posts, setPosts] = useState([]);
+  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [attempt, setAttempt] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
+  const [bottomVisible, setBottomVisible] = useState(false);
+  const bottomRef = useRef(null);
 
-  // ─── Recent posts state ──────────────────────────────
-  const [recentPosts, setRecentPosts] = useState([]);
-  const [postsLoading, setPostsLoading] = useState(true);
-  const [postsError, setPostsError] = useState(null);
-
-  // ─── Fetch recent posts ──────────────────────────────
+  /* One request feeds both the recent stories and the category counts */
   useEffect(() => {
-    const fetchRecentPosts = async () => {
+    let cancelled = false;
+    setStatus("loading");
+    (async () => {
       try {
-        setPostsLoading(true);
-        setPostsError(null);
-        const res = await api.get('/api/posts', {
-          params: { limit: 3, page: 1, sort: 'desc' }
-        });
-        setRecentPosts(res.data.data || []);
-      } catch (err) {
-        console.error('Error fetching recent posts:', err);
-        setPostsError('Failed to load recent stories');
-      } finally {
-        setPostsLoading(false);
+        const res = await api.get("/api/posts", { params: { limit: 100, page: 1, sort: "desc" } });
+        const data = res.data?.data;
+        if (!Array.isArray(data)) throw new Error("Unexpected posts response");
+        if (cancelled) return;
+        setPosts(data.filter(Boolean));
+        setStatus("ready");
+      } catch (error) {
+        console.error("Error fetching recent posts:", error);
+        if (!cancelled) setStatus("error");
       }
-    };
-    fetchRecentPosts();
-  }, []);
+    })();
+    return () => { cancelled = true; };
+  }, [attempt]);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setShowBackToTop(window.scrollY > 400);
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
+    const onScroll = () => setScrolled(window.scrollY > 400);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  /* Hide the floating button while the bottom bar is on screen, so they never overlap */
+  useEffect(() => {
+    if (!bottomRef.current || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(([entry]) => setBottomVisible(entry.isIntersecting));
+    observer.observe(bottomRef.current);
+    return () => observer.disconnect();
+  }, []);
 
-  const handleLinkClick = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const toggleAccordion = (section) => {
-    setActiveAccordion(activeAccordion === section ? null : section);
-  };
-
-  const handleSubscribe = (e) => {
-    e.preventDefault();
-    if (!email) return;
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setSubscribeStatus("success");
-      setEmail("");
-      setIsSubmitting(false);
-      setTimeout(() => setSubscribeStatus(null), 3000);
-    }, 1000);
-  };
-
-  const quickLinks = [
-    { label: "About Feathered Pen", link: "/about" },
-    { label: "Contact Us", link: "/contact" },
-    { label: "Privacy Policy", link: "/privacy" },
-    { label: "Terms of Service", link: "/terms" },
-    { label: "Write for Us", link: "/write-for-us" },
-    { label: "Advertise", link: "/advertise" },
-  ];
-
-  const categories = [
-    { label: "Travel", count: 24 },
-    { label: "Food", count: 18 },
-    { label: "Lifestyle", count: 32 },
-    { label: "News", count: 45 },
-    { label: "Business", count: 12 },
-    { label: "Fashion", count: 21 },
-  ];
-
-  const accordionData = [
-    { id: "quickLinks", title: "Quick Links", items: quickLinks },
-    { id: "categories", title: "Categories", items: categories },
-  ];
-
-  const formatDate = (dateString) => {
-    if (!dateString) return '';
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-  };
+  const recentPosts = posts.slice(0, 3);
+  const counts = posts.reduce((map, { category }) => {
+    if (typeof category === "string" && category.trim()) map.set(category, (map.get(category) || 0) + 1);
+    return map;
+  }, new Map());
+  const categories = counts.size
+    ? [...counts].sort((a, b) => b[1] - a[1]).slice(0, 6)
+    : DEFAULT_CATEGORIES.map((name) => [name, null]);
+  const showFloating = scrolled && !bottomVisible;
+  const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-[#0a0a0a] text-gray-300 border-t border-white/5">
-      {/* ─── Top Bar ──────────────────────────────────────── */}
+    <footer className="border-t border-white/5 bg-[#0a0a0a] text-gray-300">
+      {/* ─── Top bar ─────────────────────────────────── */}
       <div className="border-b border-white/5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4 md:py-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3">
-            <div className="flex items-center gap-2 sm:gap-3">
-              <FiFeather className="text-xl sm:text-2xl md:text-3xl text-white" />
-              <span className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight">
-                <span className="font-light text-white">𝙵𝙴𝙰𝚃𝙷𝙴𝚁𝙴𝙳</span>
-                <span className="font-extrabold text-white">NEWS</span>
-              </span>
-              <span className="hidden sm:inline text-white/30">|</span>
-              <span className="text-[10px] sm:text-xs md:text-sm text-white/50 hidden sm:inline">
-                Stories That Soar
-              </span>
-            </div>
-            <div className="flex items-center gap-3 sm:gap-4">
-              <span className="text-[10px] sm:text-xs text-white/40">
-                © {new Date().getFullYear()} All Rights Reserved
-              </span>
-            </div>
-          </div>
+        <div className={`${CONTAINER} flex flex-col items-center justify-center gap-2 py-5 sm:flex-row sm:justify-start sm:gap-3 md:py-6`}>
+          <Link to="/" onClick={handleLinkClick} aria-label="Feathered News — Home"
+            className={`flex items-center gap-2 sm:gap-3 ${FOCUS_RING}`}>
+            <FiFeather className="shrink-0 text-xl text-white sm:text-2xl md:text-3xl" />
+            <span className="whitespace-nowrap text-xl font-black tracking-tight text-white sm:text-2xl md:text-3xl min-[1920px]:text-4xl">
+              <span className="font-mono font-light">FEATHERED</span>
+              <span className="font-extrabold">NEWS</span>
+            </span>
+          </Link>
+          <span className="hidden text-white/30 sm:inline" aria-hidden="true">|</span>
+          <span className="text-[10px] uppercase tracking-[0.3em] text-white/50 sm:text-xs min-[1920px]:text-sm">
+            Stories That Soar
+          </span>
         </div>
       </div>
 
-      {/* ─── Main Footer Content ──────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 md:py-14">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8 lg:gap-10">
-          {/* ── About / Brand ── */}
-          <div className="lg:col-span-3 space-y-3 sm:space-y-4">
-            <h2 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white">
-              Summary
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-400 leading-relaxed max-w-sm">
-              A magazine and blog for storytellers, writers, and dreamers.
-              We believe in the power of words to inspire, inform, and transform.
-              Join us on a journey of discovery.
-            </p>
-            <div className="flex gap-2 sm:gap-3 pt-1 sm:pt-2">
-              {[
-                { icon: FaFacebookF, href: "#", color: "hover:bg-[#1877F2]" },
-                { icon: FaXTwitter, href: "https://x.com/feathered_pen", color: "hover:bg-[#000000]" },
-                { icon: FaInstagram, href: "#", color: "hover:bg-[#E4405F]" },
-                { icon: FaYoutube, href: "https://youtube.com/@featheredpen1?si=AXxxHTs8adUmQQlo", color: "hover:bg-[#FF0000]" },
-                { icon: FaPinterest, href: "#", color: "hover:bg-[#E60023]" },
-              ].map(({ icon: Icon, href, color }, idx) => (
-                <a
-                  key={idx}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 bg-white/5 border border-white/10 flex items-center justify-center ${color} hover:text-white transition-all duration-300 hover:scale-110`}
-                  aria-label="Social link"
-                >
-                  <Icon className="text-xs sm:text-sm text-gray-400 hover:text-white transition" />
-                </a>
-              ))}
-            </div>
-          </div>
-
-          {/* ── Quick Links & Categories (Desktop) ── */}
-          <div className="hidden lg:block lg:col-span-2">
-            <h3 className="text-white font-bold text-xs sm:text-sm uppercase tracking-wider mb-3 sm:mb-4">
-              Quick Links
-            </h3>
-            <ul className="space-y-2 sm:space-y-2.5">
-              {quickLinks.map((link, idx) => (
-                <li key={idx}>
-                  <Link
-                    to={link.link}
-                    onClick={handleLinkClick}
-                    className="text-xs sm:text-sm text-gray-400 hover:text-white transition flex items-center gap-2 group"
-                  >
-                    <span className="text-white/20 group-hover:text-white/50 transition">›</span>
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="hidden lg:block lg:col-span-2">
-            <h3 className="text-white font-bold text-xs sm:text-sm uppercase tracking-wider mb-3 sm:mb-4">
-              Categories
-            </h3>
-            <ul className="space-y-2 sm:space-y-2.5">
-              {categories.map((cat, idx) => (
-                <li key={idx}>
-                  <Link
-                    to={`/news?category=${encodeURIComponent(cat.label)}`}
-                    onClick={handleLinkClick}
-                    className="text-xs sm:text-sm text-gray-400 hover:text-white transition flex items-center justify-between group"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="text-white/20 group-hover:text-white/50 transition">›</span>
-                      {cat.label}
-                    </span>
-                    <span className="text-[10px] text-white/20 bg-white/5 px-2 py-0.5">
-                      {cat.count}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* ── Mobile Accordion (Quick Links + Categories) ── */}
-          <div className="lg:hidden col-span-1 space-y-2 sm:space-y-3">
-            {accordionData.map((section) => {
-              const isOpen = activeAccordion === section.id;
+      {/* ─── Main content ────────────────────────────── */}
+      <div className={`${CONTAINER} grid grid-cols-1 py-8 sm:py-10 md:grid-cols-12 md:gap-x-8 md:gap-y-10 md:py-14`}>
+        <div className="space-y-4 pb-6 text-center md:col-span-4 md:pb-0 md:text-left xl:col-span-3">
+          <h2 className="text-xl font-black tracking-tight text-white sm:text-2xl md:text-3xl">Summary</h2>
+          <p className="mx-auto max-w-sm text-sm leading-relaxed text-gray-400 md:mx-0 min-[1920px]:text-base">
+            A magazine and blog for storytellers, writers, and dreamers. We believe in the power of
+            words to inspire, inform, and transform. Join us on a journey of discovery.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2 pt-1 md:justify-start md:gap-1.5">
+            {SOCIALS.map(({ label, icon: Icon, href, color }) => {
+              const external = href.startsWith("http");
               return (
-                <div key={section.id} className="border-b border-white/10 pb-2 sm:pb-3">
-                  <button
-                    onClick={() => toggleAccordion(section.id)}
-                    className="flex items-center justify-between w-full text-left text-white font-semibold text-xs sm:text-sm uppercase tracking-wider py-1.5 sm:py-2"
-                  >
-                    {section.title}
-                    {isOpen ? <FaChevronUp className="text-white/40" /> : <FaChevronDown className="text-white/40" />}
-                  </button>
-                  <div
-                    className={`overflow-hidden transition-all duration-300 ${
-                      isOpen ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
-                    }`}
-                  >
-                    <ul className="space-y-2 sm:space-y-2.5 pt-1.5 sm:pt-2">
-                      {section.items.map((item, idx) => (
-                        <li key={idx}>
-                          {section.id === "quickLinks" ? (
-                            <Link
-                              to={item.link}
-                              onClick={() => { handleLinkClick(); toggleAccordion(section.id); }}
-                              className="text-xs sm:text-sm text-gray-400 hover:text-white transition flex items-center gap-2 group"
-                            >
-                              <span className="text-white/20 group-hover:text-white/50 transition">›</span>
-                              {item.label}
-                            </Link>
-                          ) : (
-                            <Link
-                              to={`/news?category=${encodeURIComponent(item.label)}`}
-                              onClick={() => { handleLinkClick(); toggleAccordion(section.id); }}
-                              className="text-xs sm:text-sm text-gray-400 hover:text-white transition flex items-center justify-between group"
-                            >
-                              <span className="flex items-center gap-2">
-                                <span className="text-white/20 group-hover:text-white/50 transition">›</span>
-                                {item.label}
-                              </span>
-                              <span className="text-[10px] text-white/20 bg-white/5 px-2 py-0.5">
-                                {item.count}
-                              </span>
-                            </Link>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
+                <a
+                  key={label}
+                  href={href}
+                  aria-label={label}
+                  target={external ? "_blank" : undefined}
+                  rel={external ? "noopener noreferrer" : undefined}
+                  onClick={href === "#" ? (e) => e.preventDefault() : undefined}
+                  className={`grid h-10 w-10 place-items-center border border-white/10 md:h-9 md:w-9 lg:h-10 lg:w-10 bg-white/5 text-gray-400
+                              transition-all duration-300 hover:scale-110 hover:text-white ${color} ${FOCUS_RING}`}
+                >
+                  <Icon size={15} />
+                </a>
               );
             })}
           </div>
-
-          {/* ── Recent Posts ── */}
-          <div className="lg:col-span-5">
-            <h3 className="text-white font-bold text-xs sm:text-sm uppercase tracking-wider mb-3 sm:mb-4">
-              Recent Stories
-            </h3>
-
-            {postsLoading ? (
-              <div className="space-y-3 sm:space-y-4">
-                {[1, 2, 3].map((_, idx) => (
-                  <div key={idx} className="flex gap-3 items-start animate-pulse">
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 flex-shrink-0 bg-white/5" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-3 w-20 bg-white/5" />
-                      <div className="h-4 w-3/4 bg-white/5" />
-                      <div className="h-3 w-24 bg-white/5" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : postsError ? (
-              <p className="text-sm text-red-400">{postsError}</p>
-            ) : recentPosts.length === 0 ? (
-              <p className="text-sm text-gray-500">No stories yet.</p>
-            ) : (
-              <div className="space-y-3 sm:space-y-4">
-                {recentPosts.map((post) => (
-                  <Link
-                    key={post._id}
-                    to={`/news/${post.slug || post._id}`}
-                    onClick={handleLinkClick}
-                    className="group flex gap-3 items-start hover:bg-white/5 p-2 transition-all duration-200 -mx-2"
-                  >
-                    {/* Thumbnail – no rounded corners */}
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 flex-shrink-0 overflow-hidden bg-white/5">
-                      {post.images && post.images.length > 0 ? (
-                        <img
-                          src={post.images[0]}
-                          alt={post.title}
-                          className="w-full h-full object-cover group-hover:scale-110 transition duration-500"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-white/20">
-                          <FiFeather size={20} className="sm:size-24" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[10px] uppercase tracking-wider text-white/40 font-semibold">
-                        {post.category || 'Uncategorized'}
-                      </p>
-                      <h4 className="text-xs sm:text-sm font-semibold text-gray-200 group-hover:text-white transition line-clamp-2">
-                        {post.title}
-                      </h4>
-                      <div className="flex items-center gap-3 mt-1 text-[10px] text-white/30">
-                        <span className="flex items-center gap-1">
-                          <FiCalendar size={10} />
-                          {formatDate(post.createdAt)}
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
-      </div>
 
-      {/* ─── Bottom Bar ────────────────────────────────────── */}
-      <div className="border-t border-white/5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4 md:py-5">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3">
-            <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-[10px] sm:text-xs text-white/30">
-              <span>© {new Date().getFullYear()} Feathered News. All rights reserved.</span>
-              <span className="hidden sm:inline">•</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-[10px] sm:text-xs">
-              <Link to="/privacy" onClick={handleLinkClick} className="text-white/30 hover:text-white/60 transition">
-                Privacy
+        <Section id="footer-links" title="Quick Links" className="md:col-span-4 xl:col-span-2">
+          {QUICK_LINKS.map(({ label, link }) => (
+            <li key={link}>
+              <Link to={link} onClick={handleLinkClick} className={TEXT_LINK}>
+                <span aria-hidden="true" className="text-white/20 transition-all group-hover:translate-x-0.5 group-hover:text-white/60">›</span>
+                {label}
               </Link>
-              <Link to="/terms" onClick={handleLinkClick} className="text-white/30 hover:text-white/60 transition">
-                Terms
+            </li>
+          ))}
+        </Section>
+
+        <Section id="footer-categories" title="Categories" className="md:col-span-4 xl:col-span-2">
+          {categories.map(([name, count]) => (
+            <li key={name}>
+              <Link to={`/news?category=${encodeURIComponent(name)}`} onClick={handleLinkClick}
+                className={`${TEXT_LINK} justify-between`}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span aria-hidden="true" className="text-white/20 group-hover:text-white/60">›</span>
+                  <span className="truncate" title={name}>{name}</span>
+                </span>
+                {count !== null && (
+                  <span className="shrink-0 bg-white/5 px-2 py-0.5 text-[10px] text-white/50">{count}</span>
+                )}
               </Link>
-              <Link to="/contact" onClick={handleLinkClick} className="text-white/30 hover:text-white/60 transition">
-                Contact
-              </Link>
-              <button
-                onClick={scrollToTop}
-                className="flex items-center gap-1.5 text-white/30 hover:text-white/60 transition"
-              >
-                <FaArrowUp className="text-[10px]" />
-                <span className="hidden xs:inline">Back to Top</span>
+            </li>
+          ))}
+        </Section>
+
+        <div className="pt-6 md:col-span-12 md:pt-0 xl:col-span-5">
+          <h3 className={`${HEADING} mb-4`}>Recent Stories</h3>
+          {status === "error" ? (
+            <div className="text-sm">
+              <p role="alert" className="text-red-400">Failed to load recent stories.</p>
+              <button type="button" onClick={() => setAttempt((n) => n + 1)}
+                className={`mt-3 border border-white/20 px-4 py-2 text-white hover:bg-white/10 ${FOCUS_RING}`}>
+                Try again
               </button>
             </div>
+          ) : status === "ready" && recentPosts.length === 0 ? (
+            <p className="text-sm text-gray-500">No stories yet.</p>
+          ) : (
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-1">
+              {status === "loading"
+                ? [0, 1, 2].map((i) => (
+                    <li key={i} className="flex animate-pulse items-start gap-3 sm:flex-col xl:flex-row">
+                      <div className="h-20 w-20 shrink-0 bg-white/5 sm:aspect-video sm:h-auto sm:w-full xl:aspect-square xl:w-20" />
+                      <div className="w-full flex-1 space-y-2">
+                        <div className="h-3 w-20 bg-white/5" />
+                        <div className="h-4 w-3/4 bg-white/5" />
+                        <div className="h-3 w-24 bg-white/5" />
+                      </div>
+                    </li>
+                  ))
+                : recentPosts.map((post) => (
+                    <li key={post._id || post.slug} className="min-w-0">
+                      <StoryCard post={post} />
+                    </li>
+                  ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {/* ─── Bottom bar ──────────────────────────────── */}
+      <div ref={bottomRef} className="border-t border-white/5 pb-[env(safe-area-inset-bottom)]">
+        <div className={`${CONTAINER} flex flex-col items-center justify-between gap-2 py-4 text-center text-xs text-white/40 sm:flex-row min-[1920px]:text-sm`}>
+          <p>© {year} Feathered News. All rights reserved.</p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4">
+            {BOTTOM_LINKS.map(({ label, link }) => (
+              <Link key={link} to={link} onClick={handleLinkClick} className={`py-2 hover:text-white ${FOCUS_RING}`}>
+                {label}
+              </Link>
+            ))}
+            <button type="button" onClick={scrollToTop} className={`flex items-center gap-1.5 py-2 hover:text-white ${FOCUS_RING}`}>
+              <FaArrowUp className="text-[10px]" /> Back to Top
+            </button>
           </div>
         </div>
       </div>
 
-      {/* ─── Floating Back to Top (ROUNDED + RESPONSIVE) ── */}
+      {/* ─── Floating back to top ────────────────────── */}
       <button
+        type="button"
         onClick={scrollToTop}
         aria-label="Back to top"
-        className={`fixed bottom-5 right-4 sm:bottom-8 sm:right-8 z-40 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black text-white flex items-center justify-center shadow-lg hover:bg-gray-800 transition-all duration-300 ${
-          showBackToTop ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-3 pointer-events-none'
-        }`}
+        className={`fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-11 w-11 place-items-center
+                    rounded-full border border-white/20 bg-black text-white shadow-lg transition-all duration-300
+                    hover:bg-gray-800 sm:bottom-8 sm:right-8 ${FOCUS_RING}
+                    ${showFloating ? "visible translate-y-0 opacity-100" : "invisible translate-y-3 opacity-0"}`}
       >
-        <FaArrowUp className="w-4 h-4 sm:w-5 sm:h-5" />
+        <FaArrowUp className="h-4 w-4" />
       </button>
     </footer>
   );
