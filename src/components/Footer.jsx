@@ -259,7 +259,7 @@ const Footer = () => {
                   target={external ? "_blank" : undefined}
                   rel={external ? "noopener noreferrer" : undefined}
                   onClick={href === "#" ? (e) => e.preventDefault() : undefined}
-                  className={`grid h-10 w-10 place-items-center border border-white/10 md:h-9 md:w-9 lg:h-10 lg:w-10 bg-white/5 text-gray-400
+                  className={`grid h-10 w-10 place-items-center rounded-full border border-white/10 md:h-9 md:w-9 lg:h-10 lg:w-10 bg-white/5 text-gray-400
                               transition-all duration-300 hover:scale-110 hover:text-white ${color} ${FOCUS_RING}`}
                 >
                   <Icon size={15} />
