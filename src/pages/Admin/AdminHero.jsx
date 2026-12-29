@@ -5,7 +5,7 @@ import API from "../../utils/api";
 import {
   FiPlus, FiEdit2, FiTrash2, FiRefreshCw, FiChevronUp,
   FiChevronDown, FiEye, FiEyeOff, FiX, FiImage,
-  FiAlertTriangle, FiLink, FiTag, FiCheckCircle,
+  FiAlertTriangle, FiLink, FiTag, FiCheckCircle, FiUpload,
 } from "react-icons/fi";
 
 /* ─── Reliable API instance ────────────────────────────── */
@@ -14,10 +14,11 @@ const getApiInstance = () => {
   if (API && typeof API.get === "function") {
     instance = API;
   } else {
-    instance = axios.create({
-      baseURL: import.meta.env.VITE_API_URL || "http://localhost:8000",
-      headers: { "Content-Type": "application/json" },
-    });
+    const baseURL =
+      typeof API === "string"
+        ? API
+        : import.meta.env.VITE_API_URL || "http://localhost:8000";
+    instance = axios.create({ baseURL });
   }
   instance.interceptors.request.use(
     (config) => {
@@ -31,11 +32,16 @@ const getApiInstance = () => {
 };
 const api = getApiInstance();
 
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
 /* ─── Default Form State ───────────────────────────────── */
 const DEFAULT_FORM = {
   title: "",
   description: "",
   image: "",
+  imageFile: null,       // new File upload
+  imagePreview: "",      // object URL for preview
   category: "",
   buttonText: "Read More",
   alt: "",
@@ -46,15 +52,19 @@ const DEFAULT_FORM = {
 
 /* ─── Slide Preview Component ──────────────────────────── */
 const SlidePreview = ({ slide, large = false }) => {
+  const imageSrc =
+    slide.imagePreview || (typeof slide.image === "string" ? slide.image : "") ||
+    (slide.image instanceof File ? URL.createObjectURL(slide.image) : "");
+
   return (
     <div
       className={`relative w-full overflow-hidden rounded-xl bg-zinc-900 ${
         large ? "h-44 sm:h-56" : "h-36 sm:h-44"
       }`}
     >
-      {slide.image ? (
+      {imageSrc ? (
         <img
-          src={slide.image}
+          src={imageSrc}
           alt={slide.alt || slide.title || "Hero slide preview"}
           className="h-full w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105"
         />
@@ -66,7 +76,6 @@ const SlidePreview = ({ slide, large = false }) => {
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
-      {/* Editorial card overlay */}
       <div className="absolute left-3 top-3 max-w-[65%] rounded-lg bg-white/95 p-2.5 shadow-lg backdrop-blur-sm dark:bg-zinc-900/95">
         {slide.category && (
           <p className="truncate text-[8px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
@@ -107,10 +116,10 @@ const SkeletonCard = () => (
 const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, slideTitle, busy }) => {
   useEffect(() => {
     if (!isOpen) return;
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const onKey = (e) => e.key === "Escape" && !busy && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, busy]);
 
   if (!isOpen) return null;
 
@@ -119,7 +128,7 @@ const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, slideTitle, busy }) =>
       role="dialog"
       aria-modal="true"
       aria-labelledby="delete-modal-title"
-      onClick={onClose}
+      onClick={() => !busy && onClose()}
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
     >
       <div
@@ -180,8 +189,10 @@ const AdminHero = () => {
   const [reordering, setReordering] = useState(false);
 
   const [formData, setFormData] = useState(DEFAULT_FORM);
+  const [imageMode, setImageMode] = useState("file"); // "file" | "url"
 
   const modalRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   /* ─── Fetch slides ──────────────────────────────────── */
   const fetchSlides = useCallback(async () => {
@@ -221,10 +232,20 @@ const AdminHero = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [modalOpen, submitting]);
 
+  /* ─── Cleanup object URLs on unmount ────────────────── */
+  useEffect(() => {
+    return () => {
+      if (formData.imagePreview && formData.imagePreview.startsWith("blob:")) {
+        URL.revokeObjectURL(formData.imagePreview);
+      }
+    };
+  }, [formData.imagePreview]);
+
   /* ─── Open modal for create/edit ────────────────────── */
   const openCreateModal = () => {
     setEditingSlide(null);
     setFormData({ ...DEFAULT_FORM, order: slides.length });
+    setImageMode("file");
     setModalOpen(true);
   };
 
@@ -234,6 +255,8 @@ const AdminHero = () => {
       title: slide.title || "",
       description: slide.description || "",
       image: slide.image || "",
+      imageFile: null,
+      imagePreview: slide.image || "",
       category: slide.category || "",
       buttonText: slide.buttonText || "Read More",
       alt: slide.alt || "",
@@ -241,13 +264,18 @@ const AdminHero = () => {
       order: slide.order ?? 0,
       isActive: slide.isActive !== undefined ? slide.isActive : true,
     });
+    setImageMode("file");
     setModalOpen(true);
   };
 
   const closeModal = () => {
+    if (formData.imagePreview && formData.imagePreview.startsWith("blob:")) {
+      URL.revokeObjectURL(formData.imagePreview);
+    }
     setModalOpen(false);
     setEditingSlide(null);
     setFormData(DEFAULT_FORM);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   /* ─── Form changes ──────────────────────────────────── */
@@ -259,27 +287,98 @@ const AdminHero = () => {
     }));
   };
 
+  /* ─── File selection handler ────────────────────────── */
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ACCEPTED_TYPES.includes(file.type)) {
+      toast.error("Unsupported file type. Use JPG, PNG, WebP, or GIF.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      toast.error("Image exceeds 5MB limit.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    if (formData.imagePreview && formData.imagePreview.startsWith("blob:")) {
+      URL.revokeObjectURL(formData.imagePreview);
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    setFormData((prev) => ({
+      ...prev,
+      imageFile: file,
+      imagePreview: previewUrl,
+      image: "", // clear URL when using file
+    }));
+  };
+
+  const clearFile = () => {
+    if (formData.imagePreview && formData.imagePreview.startsWith("blob:")) {
+      URL.revokeObjectURL(formData.imagePreview);
+    }
+    setFormData((prev) => ({
+      ...prev,
+      imageFile: null,
+      imagePreview: "",
+    }));
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
   /* ─── Submit ────────────────────────────────────────── */
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const hasFile = !!formData.imageFile;
+    const hasUrl = !!formData.image?.trim();
+
+    if (!formData.title.trim()) {
+      toast.error("Title is required");
+      return;
+    }
+    if (imageMode === "file" && !hasFile && !hasUrl) {
+      toast.error("Please upload an image or provide an existing URL");
+      return;
+    }
+    if (imageMode === "url" && !hasUrl) {
+      toast.error("Image URL is required");
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const payload = { ...formData };
+      // Build FormData for multipart upload (works for both new file & URL fallback)
+      const fd = new FormData();
+      fd.append("title", formData.title.trim());
+      fd.append("description", formData.description || "");
+      fd.append("category", formData.category || "");
+      fd.append("buttonText", formData.buttonText || "Read More");
+      fd.append("alt", formData.alt || "");
+      fd.append("link", formData.link || "/news");
+      fd.append("order", String(formData.order ?? 0));
+      fd.append("isActive", String(formData.isActive));
 
-      if (!payload.title.trim() || !payload.image.trim()) {
-        toast.error("Title and image are required");
-        setSubmitting(false);
-        return;
+      if (imageMode === "url" && hasUrl) {
+        fd.append("image", formData.image.trim());
+      } else if (hasFile) {
+        fd.append("image", formData.imageFile);
+      } else if (hasUrl) {
+        // Keep existing URL on edit when no new file chosen
+        fd.append("image", formData.image.trim());
       }
 
+      let res;
       if (editingSlide) {
-        const res = await api.put(`/api/hero/${editingSlide._id}`, payload);
+        res = await api.patch(`/api/hero/${editingSlide._id}`, fd);
         toast.success("Slide updated successfully");
         setSlides((prev) =>
           prev.map((s) => (s._id === editingSlide._id ? res.data.data : s))
         );
       } else {
-        const res = await api.post("/api/hero", payload);
+        res = await api.post("/api/hero", fd);
         toast.success("Slide created successfully");
         setSlides((prev) => [...prev, res.data.data]);
       }
@@ -287,7 +386,9 @@ const AdminHero = () => {
       fetchSlides();
     } catch (err) {
       console.error("Submit error:", err);
-      toast.error(err.response?.data?.message || "Operation failed");
+      const backendMsg =
+        err.response?.data?.error || err.response?.data?.message;
+      toast.error(backendMsg || "Operation failed");
     } finally {
       setSubmitting(false);
     }
@@ -303,7 +404,7 @@ const AdminHero = () => {
       setSlides((prev) => prev.filter((s) => s._id !== deleteTarget._id));
       setDeleteTarget(null);
     } catch (err) {
-      toast.error("Failed to delete slide");
+      toast.error(err.response?.data?.message || "Failed to delete slide");
     } finally {
       setDeleting(false);
     }
@@ -313,9 +414,9 @@ const AdminHero = () => {
   const toggleActive = async (slide) => {
     setTogglingId(slide._id);
     try {
-      const res = await api.patch(`/api/hero/${slide._id}`, {
-        isActive: !slide.isActive,
-      });
+      const fd = new FormData();
+      fd.append("isActive", String(!slide.isActive));
+      const res = await api.patch(`/api/hero/${slide._id}`, fd);
       setSlides((prev) =>
         prev.map((s) => (s._id === slide._id ? res.data.data : s))
       );
@@ -474,7 +575,6 @@ const AdminHero = () => {
                   </span>
                 </div>
 
-                {/* Actions */}
                 <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 dark:border-zinc-800">
                   <div className="flex items-center gap-1">
                     <button
@@ -535,7 +635,6 @@ const AdminHero = () => {
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[95dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
           >
-            {/* Modal Header */}
             <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800 sm:px-6">
               <div>
                 <h2 id="hero-modal-title" className="text-lg font-bold text-zinc-900 dark:text-white sm:text-xl">
@@ -555,12 +654,11 @@ const AdminHero = () => {
               </button>
             </div>
 
-            {/* Modal Body (scrollable) */}
             <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
               <div className="grid grid-cols-1 gap-5 p-5 sm:p-6 lg:grid-cols-5 lg:gap-6">
                 {/* Live Preview Column */}
                 <div className="lg:col-span-2">
-                  <div className="lg:sticky lg:top-0 space-y-3">
+                  <div className="space-y-3 lg:sticky lg:top-0">
                     <div>
                       <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                         Live Preview
@@ -596,20 +694,106 @@ const AdminHero = () => {
                     />
                   </div>
 
+                  {/* Image: Upload File OR URL */}
                   <div>
-                    <label htmlFor="image" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                      <FiImage size={14} /> Image URL <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      id="image"
-                      type="url"
-                      name="image"
-                      value={formData.image}
-                      onChange={handleChange}
-                      required
-                      placeholder="https://images.unsplash.com/..."
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-white"
-                    />
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label className="flex items-center gap-1.5 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                        <FiImage size={14} /> Hero Image <span className="text-red-500">*</span>
+                      </label>
+                      <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-800">
+                        <button
+                          type="button"
+                          onClick={() => setImageMode("file")}
+                          className={`rounded-md px-2 py-1 font-medium transition-colors ${
+                            imageMode === "file"
+                              ? "bg-white text-black shadow-sm dark:bg-zinc-900 dark:text-white"
+                              : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
+                          }`}
+                        >
+                          Upload
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setImageMode("url")}
+                          className={`rounded-md px-2 py-1 font-medium transition-colors ${
+                            imageMode === "url"
+                              ? "bg-white text-black shadow-sm dark:bg-zinc-900 dark:text-white"
+                              : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
+                          }`}
+                        >
+                          URL
+                        </button>
+                      </div>
+                    </div>
+
+                    {imageMode === "file" ? (
+                      <div>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept={ACCEPTED_TYPES.join(",")}
+                          onChange={handleFileChange}
+                          className="hidden"
+                        />
+                        {formData.imagePreview ? (
+                          <div className="relative overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-700">
+                            <img
+                              src={formData.imagePreview}
+                              alt="Selected"
+                              className="h-32 w-full object-cover"
+                            />
+                            <div className="absolute right-2 top-2 flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm hover:bg-black"
+                              >
+                                Change
+                              </button>
+                              <button
+                                type="button"
+                                onClick={clearFile}
+                                className="grid h-7 w-7 place-items-center rounded-lg bg-red-600/90 text-white backdrop-blur-sm hover:bg-red-600"
+                                aria-label="Remove image"
+                              >
+                                <FiX size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-5 text-sm transition-colors hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800/40 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+                          >
+                            <FiUpload size={18} className="text-zinc-400" />
+                            <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                              Click to upload image
+                            </span>
+                            <span className="text-xs text-zinc-400">
+                              JPG, PNG, WebP, GIF · max 5MB
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <input
+                        id="image"
+                        type="url"
+                        name="image"
+                        value={formData.image}
+                        onChange={(e) => {
+                          handleChange(e);
+                          setFormData((prev) => ({
+                            ...prev,
+                            imagePreview: e.target.value,
+                            imageFile: null,
+                          }));
+                        }}
+                        placeholder="https://images.unsplash.com/..."
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-white"
+                      />
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -703,7 +887,6 @@ const AdminHero = () => {
                 </div>
               </div>
 
-              {/* Modal Footer */}
               <div className="sticky bottom-0 flex justify-end gap-3 border-t border-zinc-200 bg-white/90 px-5 py-4 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:px-6">
                 <button
                   type="button"
@@ -731,7 +914,6 @@ const AdminHero = () => {
         </div>
       )}
 
-      {/* ─── Delete Confirmation Modal ───────────────────── */}
       <DeleteConfirmModal
         isOpen={!!deleteTarget}
         onClose={() => !deleting && setDeleteTarget(null)}
